@@ -587,10 +587,12 @@ vec_rotate(Vec2x v, anglex a)
         angle -= delta_angle;
     }
 
-    // Round and shift result back into 1.0.31 space
+    // Shift the rotated CORDIC accumulators back down into fix32 mantissas,
+    // with rounding. NOTE: assign .n directly. Assigning an i32 to a fix32
+    // would run the fix32(i32) value constructor, which rescales by D.
     Vec2x result = {};
-    result.x = i32((x + 0x0000000080000000ll) >> 32);
-    result.y = i32((y + 0x0000000080000000ll) >> 32);
+    result.x.n = i32((x + 0x0000000080000000ll) >> 32);
+    result.y.n = i32((y + 0x0000000080000000ll) >> 32);
 
     // Rotate the result back into the correct quadrant
     switch (quadrant)
