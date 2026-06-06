@@ -2,7 +2,7 @@
 
 // --- Compiler / feature detection
 
-#include "detect_compiler.h"
+#include "detect_platform.h"
 
 #if BUILD_DEBUG
  #if COMPILER_MSVC

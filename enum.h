@@ -42,6 +42,7 @@
     constexpr ENUM operator-(ENUM lhs, INT_TYPE rhs) { return (ENUM)((INT_TYPE)lhs - rhs); } \
     constexpr ENUM& operator-=(ENUM & lhs, ENUM rhs) { lhs = lhs - rhs; return lhs; } \
     constexpr ENUM& operator-=(ENUM & lhs, INT_TYPE rhs) { lhs = lhs - rhs; return lhs; } \
+    constexpr ENUM operator-(ENUM lhs) { return (ENUM)(~(INT_TYPE)lhs + 1); } \
     STATIC_ASSERT(sizeof(ENUM) == sizeof(INT_TYPE))
 
 #define DefineEnumOps(ENUM, INT_TYPE) \

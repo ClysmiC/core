@@ -19,13 +19,8 @@ struct fix32
     constexpr fix32(u32 v)  : n((i32)(v * D)) {}
     constexpr fix32(u64 v)  : n((i32)(v * D)) {}
 
-#if (__cplusplus >= 202002L)
-    consteval fix32(f32 v)   : n((i32)(v * D)) {}
-    consteval fix32(f64 v)   : n((i32)(v * D)) {}
-#else
-    constexpr fix32(f32 v)   : n((i32)(v * D)) {}
-    constexpr fix32(f64 v)   : n((i32)(v * D)) {}
-#endif
+    CONST_FN fix32(f32 v)   : n((i32)(v * D)) {}
+    CONST_FN fix32(f64 v)   : n((i32)(v * D)) {}
 
     // --- Explicitly convert to...
 
@@ -60,13 +55,8 @@ struct fix64
     constexpr fix64(u32 v)  : n((i64)(v * D)) {}
     constexpr fix64(u64 v)  : n((i64)(v * D)) {}
 
-#if (__cplusplus >= 202002L)
-    consteval fix64(f32 v)   : n((i64)(v * D)) {}
-    consteval fix64(f64 v)   : n((i64)(v * D)) {}
-#else
-    constexpr fix64(f32 v)   : n((i64)(v * D)) {}
-    constexpr fix64(f64 v)   : n((i64)(v * D)) {}
-#endif
+    CONST_FN fix64(f32 v)   : n((i64)(v * D)) {}
+    CONST_FN fix64(f64 v)   : n((i64)(v * D)) {}
 
     // --- Explicitly convert to...
     explicit constexpr operator i8()  const { return i8 (n / D); }
@@ -307,79 +297,58 @@ operator<=(fix64 v0, fix64 v1)
     return result;
 }
 
-// TODO - delete sqrt functions in favor of vec scaling functions
-function fix32
-sqrt(fix32 v)
-{
-    fix32 result = {};
-    if (v.n <= 0)
-        return result;
-
-    int msb = 0;
-    bitscan_msb_index((u32)v.n, &msb);
-
-    int denom_msb = 0;
-    bitscan_msb_index((u32)(1 << fix32::DBITS), &denom_msb);
-
-    // Initial guess
-    result = 1 << ((msb - denom_msb) / 2);
-    if (result.n <= 0)
-    {
-        // Avoid divide by 0
-        result = v;
-    }
-
-    // Empirically, all integer 22.10 values from 0 to (1<<21)-1 converge to within < 0.035% of the actual value after 3 iterations
-    int constexpr ITERATION_COUNT = 3;
-    fix32 constexpr TWO(2);
-
-    // Newton's Method
-    for (int i = 0; i < ITERATION_COUNT; i++)
-    {
-        fix32 div = v / result;
-        result = (result + div) / TWO;
-    }
-
-    return result;
-}
-
-// TODO - delete sqrt functions in favor of vec scaling functions
-function fix64
-sqrt(fix64 v)
-{
-    fix64 result = {};
-    if (v.n <= 0)
-        return result;
-
-    int msb = 0;
-    bitscan_msb_index((u64)v.n, &msb);
-
-    int denom_msb = 0;
-    bitscan_msb_index((u64)(1 << fix64::DBITS), &denom_msb);
-
-    // Initial guess
-    result = 1 << ((msb - denom_msb) / 2);
-    if (result.n <= 0)
-    {
-        // Avoid divide by 0
-        result = v;
-    }
-
-    int constexpr ITERATION_COUNT = 8;
-    fix64 constexpr TWO(2);
-
-    // Newton's Method
-    for (int i = 0; i < ITERATION_COUNT; i++)
-    {
-        fix64 div = v / result;
-        result = (result + div) / TWO;
-    }
-
-    return result;
-}
-
 using Vec2x = Vec<fix32, 2>;
 
+// Exact, deterministic length for the fixed-point 2D vector.
+//
+// v.x.n is x scaled by 2^10, so v.x.n*v.x.n is x*x scaled by 2^20, and the
+// sum is (x*x + y*y) scaled by 2^20. sqrt of that is length scaled by 2^10 -
+// which IS the fix32.n representation, so no rescale is needed.
+//
+// The i64 -> double conversion is exact while x*x + y*y < 2^33 (components
+// under ~92000 units); past that it stays deterministic but rounds. IEEE
+// sqrt is the one FP op mandated correctly-rounded, so this is bit-identical
+// across hardware. Unaffected by CRT_DISABLED, since it touches no <math.h>.
+function fix32
+vec_length(Vec2x v)
+{
+    i64 len_sq = (i64)v.x.n * v.x.n + (i64)v.y.n * v.y.n;
+    __m128d r  = _mm_sqrt_sd(_mm_setzero_pd(),
+                             _mm_cvtsi64_sd(_mm_setzero_pd(), len_sq));
+    fix32 result;
+    // Truncate-of-(+0.5) rounds to nearest without depending on the MXCSR
+    // rounding mode the way _mm_cvtsd_si32 would.
+    result.n = _mm_cvttsd_si32(_mm_add_sd(r, _mm_set_sd(0.5)));
+    return result;
+}
+
+function Vec2x
+vec_normalize(Vec2x v)
+{
+    fix32 length = vec_length(v);
+    Vec2x result =  v / length;
+    return result;
+}
+
+function Vec2x
+vec_normalize_safe0(Vec2x v)
+{
+    Vec2x result = {};
+    fix32 length = vec_length(v);
+    if (length <= 0)
+        return result;
+
+    result =  v / length;
+    return result;
+}
+
+// TODO - vec_scale_to / vec_scale_past deliver a directional boundary
+// guarantee (the result lands strictly inside / outside radius r), which is
+// what collision resolution depends on - the binary search is how that is
+// made exact. A caller that only wants a plain rescale does not need the
+// search: consider adding a fast vec_scale(v, r) = v * (r / vec_length(v)) -
+// one hardware sqrt vs ~31 iterations (compute the ratio in fix64 so a
+// far-from-1 ratio keeps its precision).
 function Vec2x
 vec_scale_to_sq(Vec2x const& v, fix64 r_sq)
 {
@@ -463,21 +432,38 @@ vec_scale_past(Vec2x const& v, fix32 r)
 }
 
 
-// Fixed point 1.0.31 angle. Domain is [-1, 1)
-enum class anglex : i32
+// Fixed point.
+//  Domain (in Tau) can be interpreted 2 ways:
+//   as u32: [0, 1)
+//   as i32: [-0.5, 0.5)
+// Positive Direction = CCW rotation in Y-up screen space
+enum class anglex : u32
 {
     _0 = 0,
-    _45 = 0x10000000,
-    _90 = 0x20000000,
-    _135 = 0x30000000,
-    _180 = 0x40000000,
-    _225 = 0x50000000,
-    _270 = 0x60000000,
-    _315 = 0x70000000,
+    _45 = 0x20000000,
+    _90 = 0x40000000,
+    _135 = 0x60000000,
+    _180 = 0x80000000,
+    _225 = 0xA0000000,
+    _270 = 0xC0000000,
+    _315 = 0xE0000000,
 
-    // _360 is the value that wraps around to negative
-    _360 = int32_t(0x80000000)
+    // 360 wraps around
+    _360 = _0,
 };
+DefineIdOps(anglex, u32);
+DefineFlagOps(anglex, u32);
+
+
+inline anglex
+anglex_clamp_to_target(anglex input, anglex target, anglex half_range)
+{
+    half_range = min(half_range, anglex::_180);
+
+    i32 delta = (i32)(input - target);
+    anglex result = target + clamp(delta, (i32)(-half_range), (i32)half_range);
+    return result;
+}
 
 // CORDIC rotation
 // https://github.com/francisrstokes/githublog/blob/main/2024/5/10/cordic.md
@@ -564,8 +550,8 @@ vec_rotate(Vec2x v, anglex a)
     STATIC_ASSERT(ARRAY_LEN(theta_table) == iter_count);
 
     // normalize the angle to [anglex::_0, anglex::_90) shifted into 1.1.62 space
-    i32 quadrant = (i32)a & 0x60000000;
-    i64 angle = (i64)((i32)a & 0x1fffffff) << 32;
+    u32 quadrant = (u32)(a & anglex::_270);
+    i64 angle = (i64)(a & ~anglex::_270) << 31;
     STATIC_ASSERT(sizeof(anglex) == sizeof(i32));
 
     for (int i = 0; i < iter_count; i++)
@@ -598,13 +584,91 @@ vec_rotate(Vec2x v, anglex a)
     switch (quadrant)
     {
         case 0:             result = Vec2x(result.x, result.y);     break;
-        case 0x20000000:    result = Vec2x(-result.y, result.x);    break;
-        case 0x40000000:    result = Vec2x(-result.x, -result.y);   break;
-        case 0x60000000:    result = Vec2x(result.y, -result.x);    break;
+        case 0x40000000:    result = Vec2x(-result.y, result.x);    break;
+        case 0x80000000:    result = Vec2x(-result.x, -result.y);   break;
+        case 0xC0000000:    result = Vec2x(result.y, -result.x);    break;
         DefaultInvalid;
     }
 
     return result;
+}
+
+// CORDIC vectoring mode to compute the polar angle of a 2D vector.
+function anglex
+anglex_from_vec(Vec2x v)
+{
+    // CORDIC vectoring drives y toward zero by choosing CCW or CW rotations at each
+    // iteration, accumulating the total rotation as the angle of the input vector.
+    if (v.x.n == 0 && v.y.n == 0)
+        return anglex::_0;
+
+    // Fold into the right half-plane (x >= 0) by rotating input 180 degrees.
+    //  We'll add 180 degrees back into the result at the end.
+    bool flip = v.x.n < 0;
+    if (flip)
+    {
+        v.x.n = -v.x.n;
+        v.y.n = -v.y.n;
+    }
+
+    // CORDIC vectoring requires x > 0 to converge; handle pure vertical explicitly.
+    if (v.x.n == 0)
+        return (v.y.n > 0) ? anglex::_90 : anglex::_270;
+
+    // theta_table[i] = atan(2**-i) in anglex space, where 2**32 = 1 TAU
+    u32 constexpr theta_table[32] = {
+        0x20000000, 0x12e4051e, 0x09fb385b, 0x051111d4,
+        0x028b0d43, 0x0145d7e1, 0x00a2f61e, 0x00517c55,
+        0x0028be53, 0x00145f2f, 0x000a2f98, 0x000517cc,
+        0x00028be6, 0x000145f3, 0x0000a2fa, 0x0000517d,
+        0x000028be, 0x0000145f, 0x00000a30, 0x00000518,
+        0x0000028c, 0x00000146, 0x000000a3, 0x00000051,
+        0x00000029, 0x00000014, 0x0000000a, 0x00000005,
+        0x00000003, 0x00000001, 0x00000001, 0x00000000,
+#if 0
+        // Calculated using this snippet
+        for (int i = 0; i < 32; i++)
+        {
+            f64 tan_theta = pow(2, -i);
+            f64 theta = atan(tan_theta);
+            theta /= 6.283185307179586476925;
+            u32 value = (u32)(theta * double(1ull << 32) + 0.5);
+        }
+#endif
+    };
+    int constexpr iter_count = 32;
+    STATIC_ASSERT(ARRAY_LEN(theta_table) == iter_count);
+
+    i64 x = v.x.n;
+    i64 y = v.y.n;
+    u32 angle = 0;
+
+    for (int i = 0; i < iter_count; i++)
+    {
+        // sigma_v: -1 if y >= 0 (rotate CW to drive y toward zero),
+        //           0 if y <  0 (rotate CCW to drive y toward zero)
+        i64 sigma_v = ~(y >> 63);
+
+        i64 dx = (y ^ sigma_v) - sigma_v;   // +/- y
+        i64 dy = (x ^ sigma_v) - sigma_v;   // +/- x
+
+        x -= (dx >> i);
+        y += (dy >> i);
+
+        // sigma_v truncated to 32 bits is 0xFFFFFFFF or 0; same XOR-then-subtract
+        // pattern conditionally negates theta_table[i] in u32. The accumulator
+        // wraps modulo 2^32 = 1 TAU on its own, so no explicit normalize.
+        u32 sigma_v32 = (u32)sigma_v;
+        u32 delta_z = (theta_table[i] ^ sigma_v32) - sigma_v32;
+        angle -= delta_z;
+    }
+
+    if (flip)
+    {
+        angle += (u32)anglex::_180;
+    }
+
+    return anglex(angle);
 }
 
 } // namespace fxp
