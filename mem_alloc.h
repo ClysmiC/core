@@ -9,6 +9,8 @@
 namespace MEM
 {
 
+// NOTE - The system allocator must return pointers aligned to at least BYTE_COUNT::MIN_ALIGN.
+//  (malloc and VirtualAlloc both satisfy this.)
 using Fn_System_allocate = void* (*) (uintptr);
 using Fn_System_Reallocate = void* (*) (void*, uintptr);
 using Fn_System_Free = void (*) (void*);
@@ -66,9 +68,19 @@ struct Region_Header
 
 namespace BYTE_COUNT
 {
+// All block start addresses and block sizes are multiples of MIN_ALIGN, so every
+//  allocation (tracked and untracked) is MIN_ALIGN aligned.
+static constexpr uintptr MIN_ALIGN = 16;
 static constexpr uintptr TOO_SMALL_TO_BOTHER_TRACKING = sizeof(Free_Block_Header) + 63;
 static constexpr uintptr MINIMUM_REGION = sizeof(Region_Header) + 256;
 }
+
+// Block boundaries stay MIN_ALIGN aligned only if the headers themselves are MIN_ALIGN multiples
+STATIC_ASSERT(sizeof(Tracked_Block_Header) % BYTE_COUNT::MIN_ALIGN == 0);
+STATIC_ASSERT(sizeof(Free_Block_Header) % BYTE_COUNT::MIN_ALIGN == 0);
+STATIC_ASSERT(sizeof(Overflow_Header) % BYTE_COUNT::MIN_ALIGN == 0);
+STATIC_ASSERT(sizeof(Region_Header) % BYTE_COUNT::MIN_ALIGN == 0);
+STATIC_ASSERT(BYTE_COUNT::MINIMUM_REGION % BYTE_COUNT::MIN_ALIGN == 0);
 
 function u32
 debug_id_from_name(char const* name)
@@ -271,6 +283,7 @@ ensure_block_with_size(Region_Header* region_header, uintptr byte_count, AllocTy
         // HMM - Maybe make regions have more control over how much they grow when they overflow?
         byte_count += sizeof(Overflow_Header);
         byte_count = max(byte_count, region_header->byte_budget);
+        byte_count = mem_align_up(byte_count, BYTE_COUNT::MIN_ALIGN);
 
         Overflow_Header* overflow = (Overflow_Header*)allocate_tracked(region_header->parent, byte_count);
 
@@ -377,6 +390,7 @@ allocate_tracked_from_region(Region_Header* region, uintptr byte_count)
     // HMM - Gracefully handle 0 byte allocation?
     byte_count += sizeof(Tracked_Block_Header);
     byte_count = max(byte_count, sizeof(Free_Block_Header)); // Make sure the allocation is big enough that if it gets freed, we can store a free block header in place
+    byte_count = mem_align_up(byte_count, BYTE_COUNT::MIN_ALIGN);
 
     Free_Block_Header* free = ensure_block_with_size(region, byte_count, AllocType::Tracked);
 
@@ -541,6 +555,91 @@ free_tracked_allocation_from_region(Region_Header* region, void* allocation)
     }
 }
 
+// --- Whole-region audit (see mem_region_validate below)
+
+// Each check is written out individually so a debugger breaks on the exact violated invariant
+//  (when asserts are enabled). Callers can also branch on the false return with asserts disabled.
+#define MEM_VALIDATE_CHECK(EXPRESSION) do { if (!(EXPRESSION)) { ASSERT(false); return false; } } while(0)
+
+function bool
+validate_free_list_contains(Free_Block_Header* head, Free_Block_Header const* item)
+{
+    int guard = 1000000;
+    for (Free_Block_Header* node = head; node && guard > 0; node = node->next, guard--)
+    {
+        if (node == item)
+            return true;
+    }
+
+    return false;
+}
+
+// Is [start, start + byte_count) fully inside the region's initial body or one of its overflow chunks?
+function bool
+validate_region_owns_range(Region_Header* region, void const* start, uintptr byte_count)
+{
+    u8 const* lo = (u8 const*)start;
+    u8 const* hi = lo + byte_count;
+
+    u8 const* body_lo = (u8 const*)(region + 1);
+    u8 const* body_hi = (u8 const*)region + region->byte_budget;
+    if (lo >= body_lo && hi <= body_hi)
+        return true;
+
+    int guard = 1000000;
+    for (Overflow_Header* overflow = region->overflow; overflow && guard > 0; overflow = overflow->next, guard--)
+    {
+        u8 const* overflow_lo = (u8 const*)(overflow + 1);
+        u8 const* overflow_hi = (u8 const*)overflow + overflow->byte_count;
+        if (lo >= overflow_lo && hi <= overflow_hi)
+            return true;
+    }
+
+    return false;
+}
+
+function bool
+validate_block(Region_Header* region, Tracked_Block_Header* block)
+{
+    MEM_VALIDATE_CHECK(block);
+    MEM_VALIDATE_CHECK((uintptr)block % BYTE_COUNT::MIN_ALIGN == 0);
+    MEM_VALIDATE_CHECK(block->byte_count % BYTE_COUNT::MIN_ALIGN == 0);
+    MEM_VALIDATE_CHECK(block->byte_count >= sizeof(Free_Block_Header));
+    MEM_VALIDATE_CHECK(block->state == Tracked_State::ALLOCATED ||
+                       block->state == Tracked_State::FREE_UNSHARED ||
+                       block->state == Tracked_State::FREE_SHARED);
+    MEM_VALIDATE_CHECK(validate_region_owns_range(region, block, block->byte_count));
+
+    // --- Physical adjacency links agree with the address arithmetic
+
+    MEM_VALIDATE_CHECK(IMPLIES(block->left, block->left->right == block));
+    MEM_VALIDATE_CHECK(IMPLIES(block->left, (u8*)block->left + block->left->byte_count == (u8*)block));
+    MEM_VALIDATE_CHECK(IMPLIES(block->right, block->right->left == block));
+    MEM_VALIDATE_CHECK(IMPLIES(block->right, (u8*)block + block->byte_count == (u8*)block->right));
+
+    if (block->state != Tracked_State::ALLOCATED)
+    {
+        // --- Coalescing invariant: a free block's physical neighbors are always allocated
+
+        MEM_VALIDATE_CHECK(IMPLIES(block->left, block->left->state == Tracked_State::ALLOCATED));
+        MEM_VALIDATE_CHECK(IMPLIES(block->right, block->right->state == Tracked_State::ALLOCATED));
+
+        // --- Shared free blocks are the rightmost tracked block in their chunk
+
+        MEM_VALIDATE_CHECK(IMPLIES(block->state == Tracked_State::FREE_SHARED, block->right == nullptr));
+
+        // --- Free blocks appear in exactly the free list matching their state
+
+        Free_Block_Header* free_block = (Free_Block_Header*)block;
+        bool in_tracked_list = validate_free_list_contains(region->tracked_list, free_block);
+        bool in_shared_list = validate_free_list_contains(region->shared_list, free_block);
+        MEM_VALIDATE_CHECK(in_tracked_list == (block->state == Tracked_State::FREE_UNSHARED));
+        MEM_VALIDATE_CHECK(in_shared_list == (block->state == Tracked_State::FREE_SHARED));
+    }
+
+    return true;
+}
+
 function bool mem_region_end(Region_Header* region, bool unlink);
 
 function void
@@ -599,6 +698,11 @@ allocate(Memory_Region region, uintptr byte_count, CTZ ctz)
     ASSERT(region);
 
     Region_Header* region_header = region;
+
+    // Round up so the untracked allocation (carved off the *right* end of the shared
+    //  block) starts on an aligned boundary. All block sizes/addresses are MIN_ALIGN
+    //  multiples, so an aligned byte_count carves at an aligned address.
+    byte_count = mem_align_up(byte_count, BYTE_COUNT::MIN_ALIGN);
 
     // --- Make sure our shared block is big enough!
 
@@ -730,6 +834,13 @@ reallocate_tracked(Memory_Region region, void* allocation, uintptr byte_count_ne
     {
         result = allocate_tracked(region, byte_count_new);
     }
+    else if (!region)
+    {
+        // Allocations with no region go straight to the system allocator and have no
+        //  Tracked_Block_Header, so hand them straight back to it (matches
+        //  allocate_tracked / free_tracked_allocation).
+        result = system_reallocate(allocation, byte_count_new);
+    }
     else
     {
         Tracked_Block_Header* tracked_header = (Tracked_Block_Header*)((u8*)allocation - sizeof(Tracked_Block_Header));
@@ -809,6 +920,92 @@ mem_region_reset(Memory_Region region)
     return true;
 }
 
+// Audit an entire region: both free lists (linkage, sort order, states), every physical
+//  block chain reachable from a free block (adjacency, alignment, bounds, coalescing,
+//  free list membership), the overflow list, and (optionally) all child regions.
+// Returns false on the first violated invariant (and asserts, when asserts are enabled).
+// O(blocks^2) worst case -- this is a debug/diagnostic tool for tests and bug hunts,
+//  not something to call in hot paths.
+function bool
+mem_region_validate(Memory_Region region, bool validate_children = true)
+{
+    using namespace MEM;
+
+    int constexpr MAX_STEPS = 1000000;   // Cycle guard for all list walks
+
+    MEM_VALIDATE_CHECK(region);
+    MEM_VALIDATE_CHECK((uintptr)region % BYTE_COUNT::MIN_ALIGN == 0);
+    MEM_VALIDATE_CHECK(region->byte_budget >= BYTE_COUNT::MINIMUM_REGION);
+    MEM_VALIDATE_CHECK(region->byte_budget % BYTE_COUNT::MIN_ALIGN == 0);
+
+    // --- Validate overflow list
+
+    int step_count = 0;
+    for (Overflow_Header* overflow = region->overflow; overflow; overflow = overflow->next)
+    {
+        MEM_VALIDATE_CHECK(++step_count < MAX_STEPS);
+        MEM_VALIDATE_CHECK((uintptr)overflow % BYTE_COUNT::MIN_ALIGN == 0);
+        MEM_VALIDATE_CHECK(overflow->byte_count % BYTE_COUNT::MIN_ALIGN == 0);
+        MEM_VALIDATE_CHECK(overflow->byte_count > sizeof(Overflow_Header));
+    }
+
+    // --- Validate both free lists, and every physical block chain reachable from them.
+    //      (Allocated blocks not physically adjacent to any free block are unreachable;
+    //      they get validated when they are freed.)
+
+    for (int ilist = 0; ilist < 2; ilist++)
+    {
+        Free_Block_Header* head = (ilist == 0) ? region->tracked_list : region->shared_list;
+        Tracked_State state_expected = (ilist == 0) ? Tracked_State::FREE_UNSHARED : Tracked_State::FREE_SHARED;
+
+        MEM_VALIDATE_CHECK(IMPLIES(head, head->prev == nullptr));
+
+        step_count = 0;
+        for (Free_Block_Header* free = head; free; free = free->next)
+        {
+            MEM_VALIDATE_CHECK(++step_count < MAX_STEPS);
+            MEM_VALIDATE_CHECK(free->state == state_expected);
+            MEM_VALIDATE_CHECK(IMPLIES(free->next, free->next->prev == free));
+            MEM_VALIDATE_CHECK(IMPLIES(free->next, free->next->byte_count <= free->byte_count));   // Sorted, biggest first
+
+            // --- Validate the physical chain containing this free block.
+            //      (Chains with multiple free blocks get re-walked once per free block; fine for a debug tool.)
+
+            int chain_steps = 0;
+            for (Tracked_Block_Header* block = free; block; block = block->left)
+            {
+                MEM_VALIDATE_CHECK(++chain_steps < MAX_STEPS);
+                MEM_VALIDATE_CHECK(validate_block(region, block));
+            }
+            for (Tracked_Block_Header* block = free->right; block; block = block->right)
+            {
+                MEM_VALIDATE_CHECK(++chain_steps < MAX_STEPS);
+                MEM_VALIDATE_CHECK(validate_block(region, block));
+            }
+        }
+    }
+
+    // --- Validate child region links (and, optionally, the children themselves)
+
+    step_count = 0;
+    for (Region_Header* child = region->first_child; child; child = child->next_sibling)
+    {
+        MEM_VALIDATE_CHECK(++step_count < MAX_STEPS);
+        MEM_VALIDATE_CHECK(child->parent == region);
+        MEM_VALIDATE_CHECK(IMPLIES(child == region->first_child, child->prev_sibling == nullptr));
+        MEM_VALIDATE_CHECK(IMPLIES(child->next_sibling, child->next_sibling->prev_sibling == child));
+
+        if (validate_children)
+        {
+            MEM_VALIDATE_CHECK(mem_region_validate(child, true));
+        }
+    }
+
+    return true;
+}
+
+#undef MEM_VALIDATE_CHECK
+
 // Initialize a root memory initially backed by the provided memory.
 // If a an allocation would "overflow" a memory region, it will use MEM::system_allocate(..) to get more.
 function Memory_Region
@@ -820,6 +1017,14 @@ mem_region_init(
 {
     using namespace MEM;
 
+    // The allocator requires the region base to be MIN_ALIGN aligned; skip past any
+    //  misaligned prefix of the provided memory and only use whole aligned chunks.
+    uintptr align_offset = mem_align_offset((uintptr)bytes, BYTE_COUNT::MIN_ALIGN);
+    bytes += align_offset;
+    byte_count -= min(byte_count, align_offset);
+    byte_count = mem_align_down(byte_count, BYTE_COUNT::MIN_ALIGN);
+
+    ASSERT(byte_count >= BYTE_COUNT::MINIMUM_REGION); // Provided memory is too small; budget will exceed the buffer!
     byte_count = max(byte_count, BYTE_COUNT::MINIMUM_REGION);
 
     Region_Header* result = (Region_Header*)bytes;
@@ -859,6 +1064,7 @@ mem_region_begin(Memory_Region parent, uintptr byte_count, char const* debug_nam
     using namespace MEM;
 
     byte_count = max(byte_count, BYTE_COUNT::MINIMUM_REGION);
+    byte_count = mem_align_up(byte_count, BYTE_COUNT::MIN_ALIGN);
 
     Region_Header* result = nullptr;
     result = (Region_Header*)allocate_tracked(parent, byte_count);

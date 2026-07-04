@@ -26,10 +26,26 @@ mem_align_offset(uintptr value, uintptr alignment)
 {
     // NOTE - Alignment is required to be power of 2
     // TODO - runtime assert?
-    
+
     uintptr alignMask = alignment - 1;
     uintptr alignOffset = (alignment - (value & alignMask)) & alignMask;
     return alignOffset;
+}
+
+function uintptr
+mem_align_up(uintptr value, uintptr alignment)
+{
+    // NOTE - Alignment is required to be power of 2
+
+    return value + mem_align_offset(value, alignment);
+}
+
+function uintptr
+mem_align_down(uintptr value, uintptr alignment)
+{
+    // NOTE - Alignment is required to be power of 2
+
+    return value & ~(alignment - 1);
 }
 
 function void
