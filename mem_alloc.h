@@ -555,6 +555,114 @@ free_tracked_allocation_from_region(Region_Header* region, void* allocation)
     }
 }
 
+// Shrink a tracked allocation to byte_count_needed (total block size, MIN_ALIGN aligned),
+//  returning the tail as a free block. Keeps the slack if the tail is too small to track.
+function void
+shrink_tracked_allocation_in_place(Region_Header* region, Tracked_Block_Header* tracked_header, uintptr byte_count_needed)
+{
+    ASSERT(tracked_header->state == Tracked_State::ALLOCATED);
+    ASSERT(tracked_header->byte_count >= byte_count_needed);
+
+    uintptr split_byte_count = tracked_header->byte_count - byte_count_needed;
+    if (split_byte_count <= BYTE_COUNT::TOO_SMALL_TO_BOTHER_TRACKING)
+        return;
+
+    // Carve the tail off as a (temporarily) allocated block...
+
+    Tracked_Block_Header* tail = (Tracked_Block_Header*)((u8*)tracked_header + byte_count_needed);
+    tail->byte_count = split_byte_count;
+    tail->state = Tracked_State::ALLOCATED;
+    tail->left = tracked_header;
+    tail->right = tracked_header->right;
+    if (tail->right)
+    {
+        tail->right->left = tail;
+    }
+
+    tracked_header->byte_count = byte_count_needed;
+    tracked_header->right = tail;
+
+    debug_validate_left_and_right(tail);
+
+    // ... and free it. This reuses the coalescing logic, so a free right neighbor gets
+    //  merged instead of leaving two adjacent free blocks.
+    free_tracked_allocation_from_region(region, tail + 1);
+}
+
+// Try to grow a tracked allocation to byte_count_needed (total block size, MIN_ALIGN aligned)
+//  without moving it, by absorbing a free right neighbor. Returns false if there isn't one
+//  or it isn't big enough.
+function bool
+grow_tracked_allocation_in_place(Region_Header* region, Tracked_Block_Header* tracked_header, uintptr byte_count_needed)
+{
+    ASSERT(tracked_header->state == Tracked_State::ALLOCATED);
+    ASSERT(tracked_header->byte_count < byte_count_needed);
+
+    Tracked_Block_Header* right = tracked_header->right;
+    if (!right)
+        return false;
+
+    if (right->state != Tracked_State::FREE_UNSHARED && right->state != Tracked_State::FREE_SHARED)
+        return false;
+
+    // NOTE - Free blocks never have free neighbors (they'd have been coalesced), so this
+    //  one block is all the in-place room there is.
+
+    uintptr byte_count_combined = tracked_header->byte_count + right->byte_count;
+    if (byte_count_combined < byte_count_needed)
+        return false;
+
+    // Read everything we need from the absorbed block's header up front; the split header
+    //  written below can overlap it.
+
+    Tracked_State right_state = right->state;
+    Tracked_Block_Header* right_right = right->right;
+    ASSERT(IMPLIES(right_state == Tracked_State::FREE_SHARED, right_right == nullptr)); // right of shared is never tracked, by definition
+
+    bool is_shared = (right_state == Tracked_State::FREE_SHARED);
+    Free_Block_Header** ppHead = is_shared ? &region->shared_list : &region->tracked_list;
+    free_list_remove(ppHead, (Free_Block_Header*)right);
+
+    uintptr split_byte_count = byte_count_combined - byte_count_needed;
+    if (split_byte_count <= BYTE_COUNT::TOO_SMALL_TO_BOTHER_TRACKING)
+    {
+        // Absorb the whole free block
+
+        tracked_header->byte_count = byte_count_combined;
+        tracked_header->right = right_right;
+        if (right_right)
+        {
+            right_right->left = tracked_header;
+        }
+    }
+    else
+    {
+        // Absorb what we need; the remainder stays a free block of the same kind
+
+        tracked_header->byte_count = byte_count_needed;
+
+        Free_Block_Header* split = (Free_Block_Header*)((u8*)tracked_header + byte_count_needed);
+        split->byte_count = split_byte_count;
+        split->state = right_state;
+        split->left = tracked_header;
+        split->right = right_right;
+
+        tracked_header->right = split;
+        if (right_right)
+        {
+            right_right->left = split;
+        }
+
+        free_list_add(ppHead, split);
+
+        debug_validate_left_and_right(split);
+    }
+
+    debug_validate_left_and_right(tracked_header);
+
+    return true;
+}
+
 // --- Whole-region audit (see mem_region_validate below)
 
 // Each check is written out individually so a debugger breaks on the exact violated invariant
@@ -847,16 +955,24 @@ reallocate_tracked(Memory_Region region, void* allocation, uintptr byte_count_ne
         ASSERT(tracked_header->state == Tracked_State::ALLOCATED);
         debug_validate_left_and_right(tracked_header);
 
-        uintptr byte_countOld = tracked_header->byte_count - sizeof(Tracked_Block_Header);
-        if (byte_countOld >= byte_count_new)
+        // Same total block size computation as allocate_tracked_from_region
+        uintptr byte_count_needed = byte_count_new + sizeof(Tracked_Block_Header);
+        byte_count_needed = max(byte_count_needed, sizeof(Free_Block_Header));
+        byte_count_needed = mem_align_up(byte_count_needed, BYTE_COUNT::MIN_ALIGN);
+
+        if (tracked_header->byte_count >= byte_count_needed)
+        {
+            // Already big enough; give back any tail we no longer need
+            shrink_tracked_allocation_in_place(region, tracked_header, byte_count_needed);
+            result = allocation;
+        }
+        else if (grow_tracked_allocation_in_place(region, tracked_header, byte_count_needed))
         {
             result = allocation;
         }
         else
         {
-
-            // TODO - Grow in place if possible
-
+            uintptr byte_countOld = tracked_header->byte_count - sizeof(Tracked_Block_Header);
             result = allocate_tracked(region, byte_count_new);
             mem_copy(result, allocation, byte_countOld);
 
