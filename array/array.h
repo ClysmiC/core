@@ -2,16 +2,16 @@
 
 //  Helper for iterating a packed array by pointer using for-each syntax.
 //  usage:
-//      for (Child* child : IterByPtr(children, child_count))
+//      for (Child* child : Iter_By_Ptr(children, child_count))
 
 template <typename T>
-struct IterByPtr
+struct Iter_By_Ptr
 {
     T* items;
     int count;
 
-    IterByPtr() = default;
-    IterByPtr(T* items, int count)
+    Iter_By_Ptr() = default;
+    Iter_By_Ptr(T* items, int count)
     {
         this->items = items;
         this->count = count;
@@ -24,7 +24,7 @@ struct IterByPtr
         T* ptr;
 
         Ptr() = default;
-        explicit Ptr(T * ptr) { this->ptr = ptr; }
+        explicit Ptr(T* ptr) { this->ptr = ptr; }
         T* operator*() { return ptr; }
         void operator++() { ptr++; }
         bool operator!=(Ptr const& other) { return ptr != other.ptr; }

@@ -27,9 +27,9 @@ mem_align_offset(uintptr value, uintptr alignment)
     // NOTE - Alignment is required to be power of 2
     // TODO - runtime assert?
 
-    uintptr alignMask = alignment - 1;
-    uintptr alignOffset = (alignment - (value & alignMask)) & alignMask;
-    return alignOffset;
+    uintptr align_mask = alignment - 1;
+    uintptr align_offset = (alignment - (value & align_mask)) & align_mask;
+    return align_offset;
 }
 
 function uintptr
@@ -49,32 +49,32 @@ mem_align_down(uintptr value, uintptr alignment)
 }
 
 function void
-mem_zero(void* memory, uintptr cBytes)
+mem_zero(void* memory, uintptr byte_count)
 {
-    bool isMemory8ByteAligned = (((uintptr)memory & 0x7) == 0);
-    bool isCount8ByteMultiple = ((cBytes & 0x7) == 0);
-    
-    if (isMemory8ByteAligned && isCount8ByteMultiple)
+    bool is_memory_8_byte_aligned = (((uintptr)memory & 0x7) == 0);
+    bool is_count_8_byte_multiple = ((byte_count & 0x7) == 0);
+
+    if (is_memory_8_byte_aligned && is_count_8_byte_multiple)
     {
         // Faster. Clears 8 bytes at a time.
 
-        u64 * pU64 = (u64 *)memory;
-        uintptr cntU64 = cBytes / 8;
-        for (uintptr iU64 = 0; iU64 < cntU64; iU64++)
+        u64* u64_cursor = (u64*)memory;
+        uintptr u64_count = byte_count / 8;
+        for (uintptr i_u64 = 0; i_u64 < u64_count; i_u64++)
         {
-            *pU64 = 0;
-            pU64++;
+            *u64_cursor = 0;
+            u64_cursor++;
         }
     }
     else
     {
         // Slower. Clears 1 byte at a time.
-    
-        u8 * pByte = (u8 *)memory;
-        for (uintptr iByte = 0; iByte < cBytes; iByte++)
+
+        u8* byte_cursor = (u8*)memory;
+        for (uintptr i_byte = 0; i_byte < byte_count; i_byte++)
         {
-            *pByte = 0;
-            pByte++;
+            *byte_cursor = 0;
+            byte_cursor++;
         }
     }
 }
@@ -88,8 +88,8 @@ mem_copy(void* dst, void const* src, uintptr bytes)
     // NOTE - Does not try to handle overlapping src / dst
     // TODO - Copy multi-byte chunks for performance (like mem_zero does...)
 
-    u8 * s = (u8 *)src;
-    u8 * d = (u8 *)dst;
+    u8* s = (u8*)src;
+    u8* d = (u8*)dst;
     for (uintptr i = 0; i < bytes; i++)
     {
         *d = *s;
@@ -98,7 +98,7 @@ mem_copy(void* dst, void const* src, uintptr bytes)
     }
 }
 
-template<typename T>
+template <typename T>
 function void
 mem_copy_array(T* dst, T const* src, uintptr count)
 {
@@ -117,8 +117,8 @@ mem_move(void* dst, void* src, uintptr bytes)
     }
     else
     {
-        u8 * s = (u8 *)src + bytes - 1;
-        u8 * d = (u8 *)dst + bytes - 1;
+        u8* s = (u8*)src + bytes - 1;
+        u8* d = (u8*)dst + bytes - 1;
         for (intptr i = bytes - 1; i >= 0; i--)
         {
             *d = *s;
@@ -141,7 +141,7 @@ mem_set(void* dst, u8 value, uintptr bytes)
     }
 }
 
-template<class T>
+template <typename T>
 function void
 mem_swap(T* m0, T* m1)
 {

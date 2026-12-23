@@ -10,14 +10,14 @@ struct Slice
     T* end()   { return items + count; }
     T const* begin() const { return items; }
     T const* end() const { return items + count; }
-    T& operator[](int iItem) const { return items[iItem]; }
-    bool operator == (Slice const& other) { return other.items == items && other.count == count; }
+    T& operator[](int i_item) const { return items[i_item]; }
+    bool operator==(Slice const& other) { return other.items == items && other.count == count; }
 
     // Implicitly cast to pointer
     operator T*() const { return items; }
 
     // HMM - This isn't an obvious overload, but it makes it work the same way as a raw ptr, which I like
-    T* operator+(int iItem) const { return items + iItem; }
+    T* operator+(int i_item) const { return items + i_item; }
 };
 
 template <typename T>
@@ -40,16 +40,6 @@ slice_create(int count, Memory_Region memory, CTZ ctz=CTZ::NO)
     return result;
 }
 
-// template <typename T>
-// function Slice<T>
-// slice_create(T* ptr, uintptr count)
-// {
-//     Slice<T> result;
-//     result.items = ptr;
-//     result.count = (int)count;
-//     return result;
-// }
-
 function Slice<u8>
 slice_create(String string)
 {
@@ -60,10 +50,10 @@ slice_create(String string)
 }
 
 template <typename T>
-function IterByPtr<T>
-ByPtr(Slice<T> slice)
+function Iter_By_Ptr<T>
+iter_by_ptr(Slice<T> slice)
 {
-    IterByPtr<T> result = IterByPtr<T>(slice.items, slice.count);
+    Iter_By_Ptr<T> result = Iter_By_Ptr<T>(slice.items, slice.count);
     return result;
 }
 

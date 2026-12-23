@@ -3,7 +3,7 @@
 template <typename T>
 struct Priority_Queue
 {
-    DynArray<T> array;
+    Dyn_Array<T> array;
     int (*compare)(T const& a, T const& b);
 };
 
@@ -14,7 +14,7 @@ priority_queue_create(
     int (*compare)(T const& a, T const& b))
 {
     Priority_Queue<T> result;
-    result.array = DynArray<T>(memory);
+    result.array = Dyn_Array<T>(memory);
     result.compare = compare;
     return result;
 }
@@ -31,8 +31,8 @@ template <typename T>
 function void
 priority_queue_insert(Priority_Queue<T>* queue, T const& item)
 {
-    DynArray<T>* array = &queue->array;
-    Append(array, item);
+    Dyn_Array<T>* array = &queue->array;
+    array_append(array, item);
 
     // Heapify "up"
     int index = array->count - 1;
@@ -61,8 +61,8 @@ priority_queue_pop(Priority_Queue<T>* queue)
     }
 
     // Unordered remove
-    DynArray<T>& array = queue->array;
-    T result = RemoveUnorderedAt(&array, 0);
+    Dyn_Array<T>& array = queue->array;
+    T result = array_remove_unordered_at(&array, 0);
 
     // Heapify "down"
     if (array.count > 1)

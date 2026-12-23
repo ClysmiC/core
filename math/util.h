@@ -21,12 +21,12 @@ f32_approx_eq(
     f32 rhs,
     f32 epsilon=0.001f)
 {
-    f32 delta = Abs(lhs - rhs);
+    f32 delta = abs_of(lhs - rhs);
     bool result = (delta <= epsilon);
     return result;
 }
 
-template <class T>
+template <typename T>
 constexpr auto
 lerp(T const& a, T const& b, f32 u)
 {
@@ -34,7 +34,7 @@ lerp(T const& a, T const& b, f32 u)
     return result;
 }
 
-template <class T>
+template <typename T>
 function T
 min(T const& a, T const& b)
 {
@@ -42,7 +42,7 @@ min(T const& a, T const& b)
     return result;
 }
 
-template <class T>
+template <typename T>
 function T
 max(T const& a, T const& b)
 {
@@ -50,7 +50,7 @@ max(T const& a, T const& b)
     return result;
 }
 
-template <class T>
+template <typename T>
 constexpr T
 clamp(T const& value, T const& minimum, T const& maximum)
 {
@@ -70,7 +70,7 @@ clamp(T const& value, T const& minimum, T const& maximum)
     return result;
 }
 
-template <class T>
+template <typename T>
 function T
 clamp_01(T const& value)
 {
@@ -106,7 +106,7 @@ divide_safe_0(f32 numerator, f32 denominator)
 enum class Axis : u8
 {
     NIL = 0,
-    
+
     X,
     Y,
     Z,

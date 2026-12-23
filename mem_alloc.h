@@ -70,9 +70,9 @@ namespace BYTE_COUNT
 {
 // All block start addresses and block sizes are multiples of MIN_ALIGN, so every
 //  allocation (tracked and untracked) is MIN_ALIGN aligned.
-static constexpr uintptr MIN_ALIGN = 16;
-static constexpr uintptr TOO_SMALL_TO_BOTHER_TRACKING = sizeof(Free_Block_Header) + 63;
-static constexpr uintptr MINIMUM_REGION = sizeof(Region_Header) + 256;
+static uintptr constexpr MIN_ALIGN = 16;
+static uintptr constexpr TOO_SMALL_TO_BOTHER_TRACKING = sizeof(Free_Block_Header) + 63;
+static uintptr constexpr MINIMUM_REGION = sizeof(Region_Header) + 256;
 }
 
 // Block boundaries stay MIN_ALIGN aligned only if the headers themselves are MIN_ALIGN multiples
@@ -104,44 +104,49 @@ debug_id_from_name(char const* name)
 #endif
 }
 
-function void
+// Debug-only invariant checks. Compiled out (trivially true) outside BUILD_DEBUG builds.
+//  Each check is a separate statement that asserts and returns false, so a debugger breaks
+//  on the exact violated invariant while callers (e.g. tests) can also branch on the result.
+#define MEM_VALIDATE_CHECK(EXPRESSION) do { if (!(EXPRESSION)) { ASSERT(false); return false; } } while(0)
+
+function bool
 debug_validate_left_and_right(Tracked_Block_Header* tracked)
 {
 #if BUILD_DEBUG
     Tracked_Block_Header* left = tracked ? tracked->left : nullptr;
     if (left)
     {
-        ASSERT(left->right == tracked);
-        ASSERT((u8*)left + left->byte_count == (u8*)tracked);
-
+        MEM_VALIDATE_CHECK(left->right == tracked);
+        MEM_VALIDATE_CHECK((u8*)left + left->byte_count == (u8*)tracked);
     }
     Tracked_Block_Header* right = tracked ? tracked->right : nullptr;
     if (right)
     {
-        ASSERT(right->left == tracked);
-        ASSERT((u8*)tracked + tracked->byte_count == (u8*)right);
+        MEM_VALIDATE_CHECK(right->left == tracked);
+        MEM_VALIDATE_CHECK((u8*)tracked + tracked->byte_count == (u8*)right);
     }
 #endif
+    return true;
 }
 
-function void
+function bool
 debug_validate_prev_and_next(Free_Block_Header* free, bool allow_size_mismatch = false)
 {
 #if BUILD_DEBUG
     Free_Block_Header* prev = free ? free->prev : nullptr;
     if (prev)
     {
-        ASSERT(prev->next == free);
-        ASSERT(IMPLIES(!allow_size_mismatch, prev->byte_count >= free->byte_count));
-
+        MEM_VALIDATE_CHECK(prev->next == free);
+        MEM_VALIDATE_CHECK(IMPLIES(!allow_size_mismatch, prev->byte_count >= free->byte_count));
     }
     Free_Block_Header* next = free ? free->next : nullptr;
     if (next)
     {
-        ASSERT(next->prev == free);
-        ASSERT(IMPLIES(!allow_size_mismatch, next->byte_count <= free->byte_count));
+        MEM_VALIDATE_CHECK(next->prev == free);
+        MEM_VALIDATE_CHECK(IMPLIES(!allow_size_mismatch, next->byte_count <= free->byte_count));
     }
 #endif
+    return true;
 }
 
 function void
@@ -181,10 +186,10 @@ enum class CTZ : u8
     YES,
 };
 
-enum AllocType : u8
+enum Alloc_Type : u8
 {
-    Untracked,
-    Tracked
+    UNTRACKED,
+    TRACKED
 };
 
 // @Cleanup - forward declarations because core module doesn't run hgen
@@ -198,76 +203,76 @@ namespace MEM
 {
 
 function void
-resize_free_list_head(Free_Block_Header** ppHead, uintptr byte_count_new)
+resize_free_list_head(Free_Block_Header** head, uintptr byte_count_new)
 {
-    Free_Block_Header* pHeadOrig = *ppHead;
+    Free_Block_Header* head_orig = *head;
 
     if (byte_count_new == 0)
     {
         // NOTE - 0 has special meaning. It means to remove the head node entirely.
         //  We don't bother updating the size
 
-        *ppHead = pHeadOrig->next;
-        if (*ppHead)
+        *head = head_orig->next;
+        if (*head)
         {
-            (*ppHead)->prev = nullptr;
+            (*head)->prev = nullptr;
         }
 
-        debug_validate_prev_and_next(*ppHead);
+        debug_validate_prev_and_next(*head);
     }
     else
     {
         ASSERT(byte_count_new > BYTE_COUNT::TOO_SMALL_TO_BOTHER_TRACKING);
 
-        pHeadOrig->byte_count = byte_count_new;
-        bool isHeadTooSmall = pHeadOrig->next && pHeadOrig->next->byte_count > pHeadOrig->byte_count;
+        head_orig->byte_count = byte_count_new;
+        bool is_head_too_small = head_orig->next && head_orig->next->byte_count > head_orig->byte_count;
 
-        if (isHeadTooSmall)
+        if (is_head_too_small)
         {
             // Set the head to the bigger node
-            *ppHead = pHeadOrig->next;
-            (*ppHead)->prev = nullptr;
+            *head = head_orig->next;
+            (*head)->prev = nullptr;
 
             if (byte_count_new > 0)
             {
                 ASSERT(byte_count_new > BYTE_COUNT::TOO_SMALL_TO_BOTHER_TRACKING);
 
                 // Find the node that should point to the old head
-                Free_Block_Header* biggerThanOrig = *ppHead;
-                while (biggerThanOrig->next &&
-                       biggerThanOrig->next->byte_count > pHeadOrig->byte_count)
+                Free_Block_Header* bigger_than_orig = *head;
+                while (bigger_than_orig->next &&
+                       bigger_than_orig->next->byte_count > head_orig->byte_count)
                 {
-                    biggerThanOrig = biggerThanOrig->next;
+                    bigger_than_orig = bigger_than_orig->next;
                 }
 
                 // Insert the old head after the found node
-                pHeadOrig->prev = biggerThanOrig;
+                head_orig->prev = bigger_than_orig;
 
-                pHeadOrig->next = biggerThanOrig->next;
+                head_orig->next = bigger_than_orig->next;
 
-                biggerThanOrig->next = pHeadOrig;
+                bigger_than_orig->next = head_orig;
 
-                if (pHeadOrig->next)
+                if (head_orig->next)
                 {
-                    pHeadOrig->next->prev = pHeadOrig;
+                    head_orig->next->prev = head_orig;
                 }
 
-                debug_validate_prev_and_next(pHeadOrig);
-                debug_validate_prev_and_next(pHeadOrig->next);
-                debug_validate_prev_and_next(pHeadOrig->prev);
+                debug_validate_prev_and_next(head_orig);
+                debug_validate_prev_and_next(head_orig->next);
+                debug_validate_prev_and_next(head_orig->prev);
             }
 
-            debug_validate_prev_and_next(*ppHead);
+            debug_validate_prev_and_next(*head);
         }
     }
 }
 
 function Free_Block_Header*
-ensure_block_with_size(Region_Header* region_header, uintptr byte_count, AllocType allocType)
+ensure_block_with_size(Region_Header* region_header, uintptr byte_count, Alloc_Type alloc_type)
 {
     // --- Return tracked block if we've got one big enough (and we asked for tracked)
 
-    if (allocType == AllocType::Tracked &&
+    if (alloc_type == Alloc_Type::TRACKED &&
         region_header->tracked_list &&
         region_header->tracked_list->byte_count >= byte_count)
     {
@@ -318,68 +323,68 @@ ensure_block_with_size(Region_Header* region_header, uintptr byte_count, AllocTy
 }
 
 function void
-free_list_remove(Free_Block_Header** ppHead, Free_Block_Header* pItem)
+free_list_remove(Free_Block_Header** head, Free_Block_Header* item)
 {
-    if (*ppHead == pItem)
+    if (*head == item)
     {
-        *ppHead = pItem->next;
-        if (*ppHead)
+        *head = item->next;
+        if (*head)
         {
-            (*ppHead)->prev = nullptr;
+            (*head)->prev = nullptr;
         }
 
-        debug_validate_prev_and_next(*ppHead);
+        debug_validate_prev_and_next(*head);
     }
     else
     {
-        // TODO START HERE pItem->prev is pointing from 176 -> 160 even though 160 is allocated...
+        // TODO START HERE item->prev is pointing from 176 -> 160 even though 160 is allocated...
         // probably need to fix this at the point where we allocate + split 720 into 160 and 560
 
-        if (pItem->prev)
+        if (item->prev)
         {
-            pItem->prev->next = pItem->next;
+            item->prev->next = item->next;
         }
 
-        if (pItem->next)
+        if (item->next)
         {
-            pItem->next->prev = pItem->prev;
+            item->next->prev = item->prev;
         }
 
-        debug_validate_prev_and_next(pItem->prev);
-        debug_validate_prev_and_next(pItem->next);
+        debug_validate_prev_and_next(item->prev);
+        debug_validate_prev_and_next(item->next);
     }
 }
 
 function void
-free_list_add(Free_Block_Header** ppHead, Free_Block_Header* pItem)
+free_list_add(Free_Block_Header** head, Free_Block_Header* item)
 {
-    Free_Block_Header** ppNextToFix = ppHead;
-    while ((*ppNextToFix) &&
-           (*ppNextToFix)->byte_count > pItem->byte_count)
+    Free_Block_Header** next_to_fix = head;
+    while ((*next_to_fix) &&
+           (*next_to_fix)->byte_count > item->byte_count)
     {
-        ppNextToFix = &(*ppNextToFix)->next;
+        next_to_fix = &(*next_to_fix)->next;
     }
 
-    if (ppNextToFix == ppHead)
+    if (next_to_fix == head)
     {
-        pItem->prev = nullptr;
+        item->prev = nullptr;
     }
     else
     {
-        pItem->prev = (Free_Block_Header*)((u8*)ppNextToFix - offsetof_(Free_Block_Header, next));
+        item->prev = (Free_Block_Header*)((u8*)next_to_fix - offsetof_(Free_Block_Header, next));
     }
 
-    pItem->next = *ppNextToFix;
+    item->next = *next_to_fix;
 
-    if (pItem->next)
+    if (item->next)
     {
-        pItem->next->prev = pItem;
+        item->next->prev = item;
     }
 
-    *ppNextToFix = pItem;
+    *next_to_fix = item;
 
-    debug_validate_prev_and_next(pItem);
-    debug_validate_prev_and_next(*ppNextToFix);
+    debug_validate_prev_and_next(item);
+    debug_validate_prev_and_next(*next_to_fix);
 }
 
 function void*
@@ -392,7 +397,7 @@ allocate_tracked_from_region(Region_Header* region, uintptr byte_count)
     byte_count = max(byte_count, sizeof(Free_Block_Header)); // Make sure the allocation is big enough that if it gets freed, we can store a free block header in place
     byte_count = mem_align_up(byte_count, BYTE_COUNT::MIN_ALIGN);
 
-    Free_Block_Header* free = ensure_block_with_size(region, byte_count, AllocType::Tracked);
+    Free_Block_Header* free = ensure_block_with_size(region, byte_count, Alloc_Type::TRACKED);
 
     bool is_free_block_from_tracked_list = (free == region->tracked_list);
     ASSERT(IMPLIES(!is_free_block_from_tracked_list, free == region->shared_list));
@@ -620,8 +625,8 @@ grow_tracked_allocation_in_place(Region_Header* region, Tracked_Block_Header* tr
     ASSERT(IMPLIES(right_state == Tracked_State::FREE_SHARED, right_right == nullptr)); // right of shared is never tracked, by definition
 
     bool is_shared = (right_state == Tracked_State::FREE_SHARED);
-    Free_Block_Header** ppHead = is_shared ? &region->shared_list : &region->tracked_list;
-    free_list_remove(ppHead, (Free_Block_Header*)right);
+    Free_Block_Header** head = is_shared ? &region->shared_list : &region->tracked_list;
+    free_list_remove(head, (Free_Block_Header*)right);
 
     uintptr split_byte_count = byte_count_combined - byte_count_needed;
     if (split_byte_count <= BYTE_COUNT::TOO_SMALL_TO_BOTHER_TRACKING)
@@ -653,7 +658,7 @@ grow_tracked_allocation_in_place(Region_Header* region, Tracked_Block_Header* tr
             right_right->left = split;
         }
 
-        free_list_add(ppHead, split);
+        free_list_add(head, split);
 
         debug_validate_left_and_right(split);
     }
@@ -663,11 +668,10 @@ grow_tracked_allocation_in_place(Region_Header* region, Tracked_Block_Header* tr
     return true;
 }
 
-// --- Whole-region audit (see mem_region_validate below)
+// --- Whole-region audit (see mem_region_validate below). Testing/diagnostics only;
+//      nothing in the allocation paths calls this, and it only exists in BUILD_DEBUG builds.
 
-// Each check is written out individually so a debugger breaks on the exact violated invariant
-//  (when asserts are enabled). Callers can also branch on the false return with asserts disabled.
-#define MEM_VALIDATE_CHECK(EXPRESSION) do { if (!(EXPRESSION)) { ASSERT(false); return false; } } while(0)
+#if BUILD_DEBUG
 
 function bool
 validate_free_list_contains(Free_Block_Header* head, Free_Block_Header const* item)
@@ -720,10 +724,7 @@ validate_block(Region_Header* region, Tracked_Block_Header* block)
 
     // --- Physical adjacency links agree with the address arithmetic
 
-    MEM_VALIDATE_CHECK(IMPLIES(block->left, block->left->right == block));
-    MEM_VALIDATE_CHECK(IMPLIES(block->left, (u8*)block->left + block->left->byte_count == (u8*)block));
-    MEM_VALIDATE_CHECK(IMPLIES(block->right, block->right->left == block));
-    MEM_VALIDATE_CHECK(IMPLIES(block->right, (u8*)block + block->byte_count == (u8*)block->right));
+    MEM_VALIDATE_CHECK(debug_validate_left_and_right(block));
 
     if (block->state != Tracked_State::ALLOCATED)
     {
@@ -748,6 +749,8 @@ validate_block(Region_Header* region, Tracked_Block_Header* block)
     return true;
 }
 
+#endif // BUILD_DEBUG
+
 function bool mem_region_end(Region_Header* region, bool unlink);
 
 function void
@@ -756,9 +759,9 @@ free_child_allocations(Region_Header* region)
     Region_Header* child = region->first_child;
     while (child)
     {
-        Region_Header* childNext = child->next_sibling;
+        Region_Header* child_next = child->next_sibling;
         mem_region_end(child, false /* unlink */); // Don't bother unlinking, since we are clobbering this list anyways
-        child = childNext;
+        child = child_next;
     }
 
     region->first_child = nullptr;
@@ -814,7 +817,7 @@ allocate(Memory_Region region, uintptr byte_count, CTZ ctz)
 
     // --- Make sure our shared block is big enough!
 
-    Free_Block_Header* shared = ensure_block_with_size(region_header, byte_count, AllocType::Untracked);
+    Free_Block_Header* shared = ensure_block_with_size(region_header, byte_count, Alloc_Type::UNTRACKED);
     ASSERT(shared == region_header->shared_list);
     ASSERT(shared->byte_count >= byte_count);
 
@@ -972,9 +975,9 @@ reallocate_tracked(Memory_Region region, void* allocation, uintptr byte_count_ne
         }
         else
         {
-            uintptr byte_countOld = tracked_header->byte_count - sizeof(Tracked_Block_Header);
+            uintptr byte_count_old = tracked_header->byte_count - sizeof(Tracked_Block_Header);
             result = allocate_tracked(region, byte_count_new);
-            mem_copy(result, allocation, byte_countOld);
+            mem_copy(result, allocation, byte_count_old);
 
             free_tracked_allocation(region, allocation);
         }
@@ -1012,15 +1015,15 @@ mem_region_reset(Memory_Region region)
     // Clean up children before freeing overflow regions,
     //  since a child could live in an overflow region.
     free_child_allocations(region);
-    
+
     // --- Free overflow allocations
     {
         Overflow_Header* overflow = region->overflow;
         while (overflow)
         {
-            Overflow_Header* overflowNext = overflow->next;
+            Overflow_Header* overflow_next = overflow->next;
             free_tracked_allocation(region->parent, overflow);
-            overflow = overflowNext;
+            overflow = overflow_next;
         }
 
         region->overflow = nullptr;
@@ -1041,10 +1044,11 @@ mem_region_reset(Memory_Region region)
 //  free list membership), the overflow list, and (optionally) all child regions.
 // Returns false on the first violated invariant (and asserts, when asserts are enabled).
 // O(blocks^2) worst case -- this is a debug/diagnostic tool for tests and bug hunts,
-//  not something to call in hot paths.
+//  not something to call in hot paths. Outside BUILD_DEBUG builds it is trivially true.
 function bool
 mem_region_validate(Memory_Region region, bool validate_children = true)
 {
+#if BUILD_DEBUG
     using namespace MEM;
 
     int constexpr MAX_STEPS = 1000000;   // Cycle guard for all list walks
@@ -1081,8 +1085,7 @@ mem_region_validate(Memory_Region region, bool validate_children = true)
         {
             MEM_VALIDATE_CHECK(++step_count < MAX_STEPS);
             MEM_VALIDATE_CHECK(free->state == state_expected);
-            MEM_VALIDATE_CHECK(IMPLIES(free->next, free->next->prev == free));
-            MEM_VALIDATE_CHECK(IMPLIES(free->next, free->next->byte_count <= free->byte_count));   // Sorted, biggest first
+            MEM_VALIDATE_CHECK(debug_validate_prev_and_next(free));    // Symmetric links, sorted biggest first
 
             // --- Validate the physical chain containing this free block.
             //      (Chains with multiple free blocks get re-walked once per free block; fine for a debug tool.)
@@ -1116,11 +1119,10 @@ mem_region_validate(Memory_Region region, bool validate_children = true)
             MEM_VALIDATE_CHECK(mem_region_validate(child, true));
         }
     }
+#endif // BUILD_DEBUG
 
     return true;
 }
-
-#undef MEM_VALIDATE_CHECK
 
 // Initialize a root memory initially backed by the provided memory.
 // If a an allocation would "overflow" a memory region, it will use MEM::system_allocate(..) to get more.
@@ -1197,18 +1199,18 @@ struct Recycle_Allocator
 {
     union Slot
     {
-        Slot* pNextRecycled;    // Valid if on recycled list. Also guarantees slots are at least 1 pointer big, in case someone tried to recycle-allocate something smaller than a pointer (which would be dumb, but hey)
+        Slot* next_recycled;    // Valid if on recycled list. Also guarantees slots are at least 1 pointer big, in case someone tried to recycle-allocate something smaller than a pointer (which would be dumb, but hey)
         T item;                 // Valid if live.
     };
 
-    Slot* recycleList;          // Free list. Using "recycle" nomenclature to match the type and function names.
+    Slot* recycle_list;         // Free list. Using "recycle" nomenclature to match the type and function names.
     Memory_Region memory;
 
 #if BUILD_DEBUG
-    int countLive;               // total # of slots live
-    int countAvailableToRecycle; // total # of slots on recycled list
-    int countRecycledTotal;      // total # of allocations serviced via recycling
-    int countallocatedTotal;     // total # of allocations serviced
+    int count_live;                 // total # of slots live
+    int count_available_to_recycle; // total # of slots on recycled list
+    int count_recycled_total;       // total # of allocations serviced via recycling
+    int count_allocated_total;      // total # of allocations serviced
 #endif
 
     Recycle_Allocator() = default;
@@ -1228,17 +1230,17 @@ recycle_allocator_init(Recycle_Allocator<T>* alloc, Memory_Region memory)
 template <typename T>
 function T*
 allocate(
-    Recycle_Allocator<T> * alloc,
+    Recycle_Allocator<T>* alloc,
     CTZ ctz=CTZ::NO)
 {
     T* result;
 
-    if (alloc->recycleList)
+    if (alloc->recycle_list)
     {
         // @UB - Might be UB taking the address of one member of the union and then reading the other member...?
         //  But it makes sense, behaves as expected on MSVC, and is type-safe-ish
-        result = &alloc->recycleList->item;
-        alloc->recycleList = alloc->recycleList->pNextRecycled;
+        result = &alloc->recycle_list->item;
+        alloc->recycle_list = alloc->recycle_list->next_recycled;
 
         if ((bool)ctz)
         {
@@ -1246,9 +1248,9 @@ allocate(
         }
 
 #if BUILD_DEBUG
-        alloc->countAvailableToRecycle--;
-        alloc->countRecycledTotal++;
-        ASSERT(alloc->countAvailableToRecycle >= 0);
+        alloc->count_available_to_recycle--;
+        alloc->count_recycled_total++;
+        ASSERT(alloc->count_available_to_recycle >= 0);
 #endif
     }
     else
@@ -1257,8 +1259,8 @@ allocate(
     }
 
 #if BUILD_DEBUG
-    alloc->countallocatedTotal++;
-    alloc->countLive++;
+    alloc->count_allocated_total++;
+    alloc->count_live++;
 #endif
 
     return result;
@@ -1266,32 +1268,32 @@ allocate(
 
 template <typename T>
 function void
-PreallocateRecycleListContiguous(
-    Recycle_Allocator<T> * alloc,
-    int cntItemPreallocate,
+recycle_list_preallocate_contiguous(
+    Recycle_Allocator<T>* alloc,
+    int item_count_to_preallocate,
     CTZ ctz=CTZ::NO)
 {
     using Slot = Recycle_Allocator<T>::Slot;
-    Slot * slots = (Slot*)allocate(
+    Slot* slots = (Slot*)allocate(
                             alloc->memory,
-                            cntItemPreallocate * sizeof(Recycle_Allocator<T>::Slot),
+                            item_count_to_preallocate * sizeof(Recycle_Allocator<T>::Slot),
                             ctz);
 
-    for (int iSlot = 0; iSlot < cntItemPreallocate; iSlot++)
+    for (int i_slot = 0; i_slot < item_count_to_preallocate; i_slot++)
     {
-        Slot* slot = slots + iSlot;
-        Slot* slotNext =
-            (iSlot < cntItemPreallocate - 1) ?
+        Slot* slot = slots + i_slot;
+        Slot* slot_next =
+            (i_slot < item_count_to_preallocate - 1) ?
             (slot + 1) :
-            alloc->recycleList;
+            alloc->recycle_list;
 
-        slot->pNextRecycled = slotNext;
+        slot->next_recycled = slot_next;
     }
 
-    alloc->recycleList = slots;
+    alloc->recycle_list = slots;
 
 #if BUILD_DEBUG
-    alloc->countAvailableToRecycle += cntItemPreallocate;
+    alloc->count_available_to_recycle += item_count_to_preallocate;
 #endif
 }
 
@@ -1299,16 +1301,17 @@ template <typename T>
 function void
 recycle(Recycle_Allocator<T>* alloc, T* item)
 {
-    auto * slot = (typename Recycle_Allocator<T>::Slot*)item;
+    typename Recycle_Allocator<T>::Slot* slot = (typename Recycle_Allocator<T>::Slot*)item;
 
-    slot->pNextRecycled = alloc->recycleList;
-    alloc->recycleList = slot;
+    slot->next_recycled = alloc->recycle_list;
+    alloc->recycle_list = slot;
 
 #if BUILD_DEBUG
-    alloc->countAvailableToRecycle++;
-    alloc->countLive--;
-    ASSERT(alloc->countLive >= 0);
+    alloc->count_available_to_recycle++;
+    alloc->count_live--;
+    ASSERT(alloc->count_live >= 0);
 #endif
 }
 
 #undef MEM_DEBUG_NAMES_ENABLE
+#undef MEM_VALIDATE_CHECK

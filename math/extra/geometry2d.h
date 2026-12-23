@@ -136,7 +136,7 @@ triangulate(Slice<Vec2> positions, Memory_Region memory)
     return slice_create(result, result_count);
 }
 
-template <class T>
+template <typename T>
 function Vec<T, 2>
 point_to_segment_closest(Vec<T, 2> point, Vec<T, 2> segment_start, Vec<T, 2> segment_end)
 {
@@ -166,7 +166,7 @@ point_to_segment_closest(Vec<T, 2> point, Vec<T, 2> segment_start, Vec<T, 2> seg
     return result;
 }
 
-template <class T>
+template <typename T>
 function auto
 point_to_segment_dist_sq(Vec<T, 2> point, Vec<T, 2> segment_start, Vec<T, 2> segment_end)
 {

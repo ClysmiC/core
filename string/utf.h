@@ -6,7 +6,7 @@
 namespace UTF
 {
     // HMM - Should this be an error enum? Idk.
-    static constexpr u32 invalidCodePoint = 0xFFFFFFFF;
+    static u32 constexpr INVALID_CODE_POINT = 0xFFFFFFFF;
 }
 
 // --- UTF-8
@@ -14,287 +14,286 @@ namespace UTF
 namespace UTF8
 {
 
-struct CodeUnitMetadata
+struct Code_Unit_Metadata
 {
-    u8 markerMask;
-    u8 markerValue;
-    u8 cBitsMarker;
-    u8 codePointMask;
-    u8 cBitsCodePoint;
-    u32 maxCodePoint; // Used to test for "overlong" encoding. Only valid for leading byte metadata.
+    u8 marker_mask;
+    u8 marker_value;
+    u8 marker_bit_count;
+    u8 code_point_mask;
+    u8 code_point_bit_count;
+    u32 max_code_point; // Used to test for "overlong" encoding. Only valid for leading byte metadata.
 };
 
-enum class CodeUnitType : u8
+enum class Code_Unit_Type : u8
 {
-    Continuation = 0,
+    CONTINUATION = 0,
     NIL = 0,
 
-    LeadLen1,
-    LeadLen2,
-    LeadLen3,
-    LeadLen4,
+    LEAD_LEN_1,
+    LEAD_LEN_2,
+    LEAD_LEN_3,
+    LEAD_LEN_4,
 
     ENUM_COUNT
 };
 
 // Leading byte
-static CodeUnitMetadata codeUnitMetadata[] =
+static Code_Unit_Metadata code_unit_metadata[] =
 {
-    { 0b11000000, 0b10000000, 2, 0b00111111, 6, 0 /*unused*/ },                // Continuation
-    { 0b10000000, 0b00000000, 1, 0b01111111, 7, 0b1111111 },                // LeadLen1
-    { 0b11100000, 0b11000000, 3, 0b00011111, 5, 0b11111111111 },            // LeadLen2
-    { 0b11110000, 0b11100000, 4, 0b00001111, 4, 0b1111111111111111 },        // LeadLen3
-    { 0b11111000, 0b11110000, 5, 0b00000111, 3, 0b111111111111111111111 },    // LeadLen4
+    { 0b11000000, 0b10000000, 2, 0b00111111, 6, 0 /*unused*/ },                // CONTINUATION
+    { 0b10000000, 0b00000000, 1, 0b01111111, 7, 0b1111111 },                // LEAD_LEN_1
+    { 0b11100000, 0b11000000, 3, 0b00011111, 5, 0b11111111111 },            // LEAD_LEN_2
+    { 0b11110000, 0b11100000, 4, 0b00001111, 4, 0b1111111111111111 },        // LEAD_LEN_3
+    { 0b11111000, 0b11110000, 5, 0b00000111, 3, 0b111111111111111111111 },    // LEAD_LEN_4
 };
 
 } // namespace UTF8
 
 inline bool
-IsCodeUnitType(u8 codeUnit, UTF8::CodeUnitType type)
+code_unit_is_type(u8 code_unit, UTF8::Code_Unit_Type type)
 {
-    UTF8::CodeUnitMetadata * meta = UTF8::codeUnitMetadata + (int)type;
-    bool result = (codeUnit & meta->markerMask) == meta->markerValue;
+    UTF8::Code_Unit_Metadata* meta = UTF8::code_unit_metadata + (int)type;
+    bool result = (code_unit & meta->marker_mask) == meta->marker_value;
     return result;
 }
 
- u32
-NextCodePointUtf8_(u8 * bytesUtf8, int cBytesUtf8, int* pI)
+function u32
+utf8_next_code_point_(u8* bytes_utf8, int byte_count_utf8, int* in_out_i)
 {
-    int i = *pI;
+    int i = *in_out_i;
 
-    if (i < 0 || i >= cBytesUtf8)
-        return UTF::invalidCodePoint;
+    if (i < 0 || i >= byte_count_utf8)
+        return UTF::INVALID_CODE_POINT;
 
-    u32 result = UTF::invalidCodePoint;
+    u32 result = UTF::INVALID_CODE_POINT;
 
     // NOTE - Immediately cast up to u32 to avoid any surprises when bit-twiddling
-    u32 b0 = (u32)bytesUtf8[i++];
-    if (IsCodeUnitType((u8)b0, UTF8::CodeUnitType::LeadLen1))
+    u32 b0 = (u32)bytes_utf8[i++];
+    if (code_unit_is_type((u8)b0, UTF8::Code_Unit_Type::LEAD_LEN_1))
     {
         result = (u32)b0;
     }
-    else if (IsCodeUnitType((u8)b0, UTF8::CodeUnitType::LeadLen2))
+    else if (code_unit_is_type((u8)b0, UTF8::Code_Unit_Type::LEAD_LEN_2))
     {
-        if (i >= cBytesUtf8)
-            return UTF::invalidCodePoint;
+        if (i >= byte_count_utf8)
+            return UTF::INVALID_CODE_POINT;
 
-        u32 b1 = (u32)bytesUtf8[i++];
-        if (!IsCodeUnitType((u8)b1, UTF8::CodeUnitType::Continuation))
-            return UTF::invalidCodePoint;
+        u32 b1 = (u32)bytes_utf8[i++];
+        if (!code_unit_is_type((u8)b1, UTF8::Code_Unit_Type::CONTINUATION))
+            return UTF::INVALID_CODE_POINT;
 
-        UTF8::CodeUnitMetadata * leadByteMeta = UTF8::codeUnitMetadata + (int)UTF8::CodeUnitType::LeadLen2;
-        UTF8::CodeUnitMetadata * contByteMeta = UTF8::codeUnitMetadata + (int)UTF8::CodeUnitType::Continuation;
-        u32 codePoint =
-            ((u32)(b0 & leadByteMeta->codePointMask) << (1 * contByteMeta->cBitsCodePoint)) |
-            ((u32)(b1 & contByteMeta->codePointMask));
+        UTF8::Code_Unit_Metadata* lead_byte_meta = UTF8::code_unit_metadata + (int)UTF8::Code_Unit_Type::LEAD_LEN_2;
+        UTF8::Code_Unit_Metadata* cont_byte_meta = UTF8::code_unit_metadata + (int)UTF8::Code_Unit_Type::CONTINUATION;
+        u32 code_point =
+            ((u32)(b0 & lead_byte_meta->code_point_mask) << (1 * cont_byte_meta->code_point_bit_count)) |
+            ((u32)(b1 & cont_byte_meta->code_point_mask));
 
         // "overlong" encoding
-        if (codePoint <= UTF8::codeUnitMetadata[(int)UTF8::CodeUnitType::LeadLen1].maxCodePoint)
-            return UTF::invalidCodePoint;
+        if (code_point <= UTF8::code_unit_metadata[(int)UTF8::Code_Unit_Type::LEAD_LEN_1].max_code_point)
+            return UTF::INVALID_CODE_POINT;
 
-        result = codePoint;
+        result = code_point;
     }
-    else if (IsCodeUnitType((u8)b0, UTF8::CodeUnitType::LeadLen3))
+    else if (code_unit_is_type((u8)b0, UTF8::Code_Unit_Type::LEAD_LEN_3))
     {
-        if (i >= cBytesUtf8 - 1)
-            return UTF::invalidCodePoint;
+        if (i >= byte_count_utf8 - 1)
+            return UTF::INVALID_CODE_POINT;
 
-        u32 b1 = (u32)bytesUtf8[i++];
-        u32 b2 = (u32)bytesUtf8[i++];
-        if (!IsCodeUnitType((u8)b1, UTF8::CodeUnitType::Continuation) ||
-            !IsCodeUnitType((u8)b2, UTF8::CodeUnitType::Continuation))
-            return UTF::invalidCodePoint;
+        u32 b1 = (u32)bytes_utf8[i++];
+        u32 b2 = (u32)bytes_utf8[i++];
+        if (!code_unit_is_type((u8)b1, UTF8::Code_Unit_Type::CONTINUATION) ||
+            !code_unit_is_type((u8)b2, UTF8::Code_Unit_Type::CONTINUATION))
+            return UTF::INVALID_CODE_POINT;
 
-        UTF8::CodeUnitMetadata * leadByteMeta = UTF8::codeUnitMetadata + (int)UTF8::CodeUnitType::LeadLen3;
-        UTF8::CodeUnitMetadata * contByteMeta = UTF8::codeUnitMetadata + (int)UTF8::CodeUnitType::Continuation;
-        u32 codePoint =
-            ((u32)(b0 & leadByteMeta->codePointMask) << (2 * contByteMeta->cBitsCodePoint)) |
-            ((u32)(b1 & contByteMeta->codePointMask) << (1 * contByteMeta->cBitsCodePoint)) |
-            ((u32)(b2 & contByteMeta->codePointMask));
+        UTF8::Code_Unit_Metadata* lead_byte_meta = UTF8::code_unit_metadata + (int)UTF8::Code_Unit_Type::LEAD_LEN_3;
+        UTF8::Code_Unit_Metadata* cont_byte_meta = UTF8::code_unit_metadata + (int)UTF8::Code_Unit_Type::CONTINUATION;
+        u32 code_point =
+            ((u32)(b0 & lead_byte_meta->code_point_mask) << (2 * cont_byte_meta->code_point_bit_count)) |
+            ((u32)(b1 & cont_byte_meta->code_point_mask) << (1 * cont_byte_meta->code_point_bit_count)) |
+            ((u32)(b2 & cont_byte_meta->code_point_mask));
 
         // "overlong" encoding
-        if (codePoint <= UTF8::codeUnitMetadata[(int)UTF8::CodeUnitType::LeadLen2].maxCodePoint)
-            return UTF::invalidCodePoint;
+        if (code_point <= UTF8::code_unit_metadata[(int)UTF8::Code_Unit_Type::LEAD_LEN_2].max_code_point)
+            return UTF::INVALID_CODE_POINT;
 
-        result = codePoint;
+        result = code_point;
     }
-    else if (IsCodeUnitType((u8)b0, UTF8::CodeUnitType::LeadLen4))
+    else if (code_unit_is_type((u8)b0, UTF8::Code_Unit_Type::LEAD_LEN_4))
     {
-        if (i >= cBytesUtf8 - 2)
-            return UTF::invalidCodePoint;
+        if (i >= byte_count_utf8 - 2)
+            return UTF::INVALID_CODE_POINT;
 
-        u32 b1 = (u32)bytesUtf8[i++];
-        u32 b2 = (u32)bytesUtf8[i++];
-        u32 b3 = (u32)bytesUtf8[i++];
-        if (!IsCodeUnitType((u8)b1, UTF8::CodeUnitType::Continuation) ||
-            !IsCodeUnitType((u8)b2, UTF8::CodeUnitType::Continuation) ||
-            !IsCodeUnitType((u8)b3, UTF8::CodeUnitType::Continuation))
-            return UTF::invalidCodePoint;
+        u32 b1 = (u32)bytes_utf8[i++];
+        u32 b2 = (u32)bytes_utf8[i++];
+        u32 b3 = (u32)bytes_utf8[i++];
+        if (!code_unit_is_type((u8)b1, UTF8::Code_Unit_Type::CONTINUATION) ||
+            !code_unit_is_type((u8)b2, UTF8::Code_Unit_Type::CONTINUATION) ||
+            !code_unit_is_type((u8)b3, UTF8::Code_Unit_Type::CONTINUATION))
+            return UTF::INVALID_CODE_POINT;
 
-        UTF8::CodeUnitMetadata * leadByteMeta = UTF8::codeUnitMetadata + (int)UTF8::CodeUnitType::LeadLen4;
-        UTF8::CodeUnitMetadata * contByteMeta = UTF8::codeUnitMetadata + (int)UTF8::CodeUnitType::Continuation;
-        u32 codePoint =
-            ((u32)(b0 & leadByteMeta->codePointMask) << (3 * contByteMeta->cBitsCodePoint)) |
-            ((u32)(b1 & contByteMeta->codePointMask) << (2 * contByteMeta->cBitsCodePoint)) |
-            ((u32)(b2 & contByteMeta->codePointMask) << (1 * contByteMeta->cBitsCodePoint)) |
-            ((u32)(b3 & contByteMeta->codePointMask));
+        UTF8::Code_Unit_Metadata* lead_byte_meta = UTF8::code_unit_metadata + (int)UTF8::Code_Unit_Type::LEAD_LEN_4;
+        UTF8::Code_Unit_Metadata* cont_byte_meta = UTF8::code_unit_metadata + (int)UTF8::Code_Unit_Type::CONTINUATION;
+        u32 code_point =
+            ((u32)(b0 & lead_byte_meta->code_point_mask) << (3 * cont_byte_meta->code_point_bit_count)) |
+            ((u32)(b1 & cont_byte_meta->code_point_mask) << (2 * cont_byte_meta->code_point_bit_count)) |
+            ((u32)(b2 & cont_byte_meta->code_point_mask) << (1 * cont_byte_meta->code_point_bit_count)) |
+            ((u32)(b3 & cont_byte_meta->code_point_mask));
 
         // "overlong" encoding
-        if (codePoint <= UTF8::codeUnitMetadata[(int)UTF8::CodeUnitType::LeadLen3].maxCodePoint)
-            return UTF::invalidCodePoint;
+        if (code_point <= UTF8::code_unit_metadata[(int)UTF8::Code_Unit_Type::LEAD_LEN_3].max_code_point)
+            return UTF::INVALID_CODE_POINT;
 
-        result = codePoint;
+        result = code_point;
     }
     else
     {
-        return UTF::invalidCodePoint;
+        return UTF::INVALID_CODE_POINT;
     }
 
-    *pI = i;
+    *in_out_i = i;
     return result;
 }
 
 // --- UTF-16
 
- u32
-NextCodePointUtf16_(u8 * bytesUtf16, int cBytesUtf16, int* pI, Endianness endianness=Endianness::LITTLE)
+function u32
+utf16_next_code_point_(u8* bytes_utf16, int byte_count_utf16, int* in_out_i, Endianness endianness=Endianness::LITTLE)
 {
-    int i = *pI;
+    int i = *in_out_i;
 
-    if (i < 0 || i >= cBytesUtf16 - 1)
-        return UTF::invalidCodePoint;
+    if (i < 0 || i >= byte_count_utf16 - 1)
+        return UTF::INVALID_CODE_POINT;
 
     // NOTE - Immediately cast up to u32 to avoid any surprises when bit-twiddling
-    u32 b0 = (u32)bytesUtf16[i++];
-    u32 b1 = (u32)bytesUtf16[i++];
+    u32 b0 = (u32)bytes_utf16[i++];
+    u32 b1 = (u32)bytes_utf16[i++];
 
-    u32 * lowByte =  (endianness == Endianness::LITTLE) ? &b0 : &b1;
-    u32 * highByte = (endianness == Endianness::LITTLE) ? &b1 : &b0;
+    u32* low_byte =  (endianness == Endianness::LITTLE) ? &b0 : &b1;
+    u32* high_byte = (endianness == Endianness::LITTLE) ? &b1 : &b0;
 
-    u32 result = UTF::invalidCodePoint;
-    u32 codeUnit0 = (*highByte << 8) | *lowByte;
-    if (codeUnit0 <= 0xD7FF || (codeUnit0 >= 0xE000 && codeUnit0 <= 0xFFFF))
+    u32 result = UTF::INVALID_CODE_POINT;
+    u32 code_unit0 = (*high_byte << 8) | *low_byte;
+    if (code_unit0 <= 0xD7FF || (code_unit0 >= 0xE000 && code_unit0 <= 0xFFFF))
     {
-        result = codeUnit0;
+        result = code_unit0;
     }
-    else if (codeUnit0 >= 0xD800 && codeUnit0 <= 0xDBFF)
+    else if (code_unit0 >= 0xD800 && code_unit0 <= 0xDBFF)
     {
-        if (i >= cBytesUtf16 - 1)
-            return UTF::invalidCodePoint;
+        if (i >= byte_count_utf16 - 1)
+            return UTF::INVALID_CODE_POINT;
 
-        u32 b2 = (u32)bytesUtf16[i++];
-        u32 b3 = (u32)bytesUtf16[i++];
+        u32 b2 = (u32)bytes_utf16[i++];
+        u32 b3 = (u32)bytes_utf16[i++];
 
-        u32 * lowByte =  (endianness == Endianness::LITTLE) ? &b2 : &b3;
-        u32 * highByte = (endianness == Endianness::LITTLE) ? &b3 : &b2;
+        u32* low_byte =  (endianness == Endianness::LITTLE) ? &b2 : &b3;
+        u32* high_byte = (endianness == Endianness::LITTLE) ? &b3 : &b2;
 
-        u32 codeUnit1 = (*highByte << 8) | *lowByte;
+        u32 code_unit1 = (*high_byte << 8) | *low_byte;
 
-        u32 highSurrogateIntermediate = (codeUnit0 - 0xD800) << 10;
-        u32 lowSurrogateIntermediate = (codeUnit1 - 0xDC00);
-        result = highSurrogateIntermediate + lowSurrogateIntermediate + 0x10000;
+        u32 high_surrogate_intermediate = (code_unit0 - 0xD800) << 10;
+        u32 low_surrogate_intermediate = (code_unit1 - 0xDC00);
+        result = high_surrogate_intermediate + low_surrogate_intermediate + 0x10000;
     }
 
     // TODO - some kind of final validation to make sure the code point we generated is legal?
 
-    *pI = i;
+    *in_out_i = i;
     return result;
 }
 
 // --- Conversion
 
 inline u8
-MakeUtf8CodeUnit_Fast(u32 codePoint, UTF8::CodeUnitType codeUnitType, int cFollowingContinuationBytes)
+utf8_code_unit_create_fast(u32 code_point, UTF8::Code_Unit_Type code_unit_type, int following_continuation_count)
 {
     using namespace UTF8;
 
-    CodeUnitMetadata * meta = codeUnitMetadata + (int)codeUnitType;
-    CodeUnitMetadata * contMeta = codeUnitMetadata + (int)CodeUnitType::Continuation;
-    u8 result = (u8)(((codePoint >> (cFollowingContinuationBytes * contMeta->cBitsCodePoint)) & meta->codePointMask) | meta->markerValue);
+    Code_Unit_Metadata* meta = code_unit_metadata + (int)code_unit_type;
+    Code_Unit_Metadata* cont_meta = code_unit_metadata + (int)Code_Unit_Type::CONTINUATION;
+    u8 result = (u8)(((code_point >> (following_continuation_count * cont_meta->code_point_bit_count)) & meta->code_point_mask) | meta->marker_value);
     return result;
 }
 
-String
-Utf8FromUtf16(u8 * bytesUtf16, int cBytesUtf16, Memory_Region memory, Endianness endianness=Endianness::LITTLE)
+function String
+utf8_from_utf16(u8* bytes_utf16, int byte_count_utf16, Memory_Region memory, Endianness endianness=Endianness::LITTLE)
 {
     String result = {};
 
-    if (cBytesUtf16 & 1)
+    if (byte_count_utf16 & 1)
     {
         result = {};
         return result;
     }
 
-    int cBytesRequired = 0;
+    int byte_count_required = 0;
     {
-        int iByteScan = 0;
-        while (iByteScan < cBytesUtf16)
+        int i_byte_scan = 0;
+        while (i_byte_scan < byte_count_utf16)
         {
-            u32 codePoint = NextCodePointUtf16_(bytesUtf16, cBytesUtf16, &iByteScan, endianness);
-            if (codePoint == UTF::invalidCodePoint)
+            u32 code_point = utf16_next_code_point_(bytes_utf16, byte_count_utf16, &i_byte_scan, endianness);
+            if (code_point == UTF::INVALID_CODE_POINT)
             {
                 result = {};
                 return result;
             }
 
-            if (codePoint <= 0x7F)
+            if (code_point <= 0x7F)
             {
-                cBytesRequired += 1;
+                byte_count_required += 1;
             }
-            else if (codePoint <= 0x7FF)
+            else if (code_point <= 0x7FF)
             {
-                cBytesRequired += 2;
+                byte_count_required += 2;
             }
-            else if (codePoint <= 0xFFFF)
+            else if (code_point <= 0xFFFF)
             {
-                cBytesRequired += 3;
+                byte_count_required += 3;
             }
             else
             {
-                cBytesRequired += 4;
+                byte_count_required += 4;
             }
         }
     }
 
-    result.data = (u8*)allocate(memory, cBytesRequired);
-    result.length = cBytesRequired;
+    result.data = (u8*)allocate(memory, byte_count_required);
+    result.length = byte_count_required;
 
-    int iByteWrite = 0;
+    int i_byte_write = 0;
     {
-        int iByteScan = 0;
-        while (iByteScan < cBytesUtf16)
+        int i_byte_scan = 0;
+        while (i_byte_scan < byte_count_utf16)
         {
             using namespace UTF8;
 
-            u32 codePoint = NextCodePointUtf16_(bytesUtf16, cBytesUtf16, &iByteScan, endianness);
-            ASSERT(codePoint != UTF::invalidCodePoint);    // Was already validated when we were counting bytes
+            u32 code_point = utf16_next_code_point_(bytes_utf16, byte_count_utf16, &i_byte_scan, endianness);
+            ASSERT(code_point != UTF::INVALID_CODE_POINT);    // Was already validated when we were counting bytes
 
-            if (codePoint <= 0x7F)
+            if (code_point <= 0x7F)
             {
-                result.data[iByteWrite++] = MakeUtf8CodeUnit_Fast(codePoint, CodeUnitType::LeadLen1, 0);
+                result.data[i_byte_write++] = utf8_code_unit_create_fast(code_point, Code_Unit_Type::LEAD_LEN_1, 0);
             }
-            else if (codePoint <= 0x7FF)
+            else if (code_point <= 0x7FF)
             {
-                result.data[iByteWrite++] = MakeUtf8CodeUnit_Fast(codePoint, CodeUnitType::LeadLen2, 1);
-                result.data[iByteWrite++] = MakeUtf8CodeUnit_Fast(codePoint, CodeUnitType::Continuation, 0);
+                result.data[i_byte_write++] = utf8_code_unit_create_fast(code_point, Code_Unit_Type::LEAD_LEN_2, 1);
+                result.data[i_byte_write++] = utf8_code_unit_create_fast(code_point, Code_Unit_Type::CONTINUATION, 0);
             }
-            else if (codePoint <= 0xFFFF)
+            else if (code_point <= 0xFFFF)
             {
-                result.data[iByteWrite++] = MakeUtf8CodeUnit_Fast(codePoint, CodeUnitType::LeadLen3, 2);
-                result.data[iByteWrite++] = MakeUtf8CodeUnit_Fast(codePoint, CodeUnitType::Continuation, 1);
-                result.data[iByteWrite++] = MakeUtf8CodeUnit_Fast(codePoint, CodeUnitType::Continuation, 0);
+                result.data[i_byte_write++] = utf8_code_unit_create_fast(code_point, Code_Unit_Type::LEAD_LEN_3, 2);
+                result.data[i_byte_write++] = utf8_code_unit_create_fast(code_point, Code_Unit_Type::CONTINUATION, 1);
+                result.data[i_byte_write++] = utf8_code_unit_create_fast(code_point, Code_Unit_Type::CONTINUATION, 0);
             }
             else
             {
-                result.data[iByteWrite++] = MakeUtf8CodeUnit_Fast(codePoint, CodeUnitType::LeadLen4, 3);
-                result.data[iByteWrite++] = MakeUtf8CodeUnit_Fast(codePoint, CodeUnitType::Continuation, 2);
-                result.data[iByteWrite++] = MakeUtf8CodeUnit_Fast(codePoint, CodeUnitType::Continuation, 1);
-                result.data[iByteWrite++] = MakeUtf8CodeUnit_Fast(codePoint, CodeUnitType::Continuation, 0);
+                result.data[i_byte_write++] = utf8_code_unit_create_fast(code_point, Code_Unit_Type::LEAD_LEN_4, 3);
+                result.data[i_byte_write++] = utf8_code_unit_create_fast(code_point, Code_Unit_Type::CONTINUATION, 2);
+                result.data[i_byte_write++] = utf8_code_unit_create_fast(code_point, Code_Unit_Type::CONTINUATION, 1);
+                result.data[i_byte_write++] = utf8_code_unit_create_fast(code_point, Code_Unit_Type::CONTINUATION, 0);
             }
         }
     }
 
-    ASSERT(iByteWrite == cBytesRequired);
+    ASSERT(i_byte_write == byte_count_required);
     return result;
-
 }

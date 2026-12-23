@@ -1,4 +1,4 @@
-// Mat3
+// --- Mat3
 
 struct Mat3
 {
@@ -15,7 +15,7 @@ struct Mat3
 };
 
 function Mat3
-Mat3Identity()
+mat3_identity()
 {
     Mat3 result = {{
             { 1, 0, 0 },
@@ -26,8 +26,8 @@ Mat3Identity()
     return result;
 }
 
-Mat3
-Mat3Translate(Vec2 t)
+function Mat3
+mat3_translate(Vec2 t)
 {
     Mat3 result = {{
             { 1, 0, t.x },
@@ -37,8 +37,8 @@ Mat3Translate(Vec2 t)
     return result;
 }
 
-Mat3
-Mat3Scale(f32 s)
+function Mat3
+mat3_scale(f32 s)
 {
     Mat3 result = {{
             { s, 0, 0 },
@@ -49,8 +49,8 @@ Mat3Scale(f32 s)
     return result;
 }
 
-Mat3
-Mat3Scale(Vec2 s)
+function Mat3
+mat3_scale(Vec2 s)
 {
     Mat3 result = {{
             { s.x, 0, 0 },
@@ -61,18 +61,18 @@ Mat3Scale(Vec2 s)
     return result;
 }
 
-Mat3
+function Mat3
 operator*(Mat3& lhs, Mat3& rhs)
 {
     // TODO - simd-ize?
     // https://tavianator.com/2016/matrix_multiply.html
 
     Mat3 result = {};
-    for(int down = 0; down < 3; down++)
+    for (int down = 0; down < 3; down++)
     {
-        for(int across = 0; across < 3; across++)
+        for (int across = 0; across < 3; across++)
         {
-            for(int i = 0; i < 3; i++)
+            for (int i = 0; i < 3; i++)
             {
                 result[down][across] += (lhs[down][i] * rhs[i][across]);
             }
@@ -82,41 +82,41 @@ operator*(Mat3& lhs, Mat3& rhs)
     return result;
 }
 
-function f32 *
-RowMajorPtr(Mat3 * mat)
+function f32*
+mat_row_major_ptr(Mat3* mat)
 {
     return mat->e[0];
 }
 
-// Mat4
+// --- Mat4
 
 struct Mat4
 {
     f32 e[4][4];
 
-    const f32 *
+    f32 const*
     operator[](int i)
     {
         // NOTE - Only overloads the first index to point to the correct array, then
         // the second index is handled by built-in c++
 
-        f32 * result = e[i];
+        f32* result = e[i];
         return result;
     }
 };
 
 function Mat4
-operator*(const Mat4& lhs, const Mat4& rhs)
+operator*(Mat4 const& lhs, Mat4 const& rhs)
 {
     // TODO - simd-ize?
     // https://tavianator.com/2016/matrix_multiply.html
 
     Mat4 result = {};
-    for(int down = 0; down < 4; down++)
+    for (int down = 0; down < 4; down++)
     {
-        for(int across = 0; across < 4; across++)
+        for (int across = 0; across < 4; across++)
         {
-            for(int i = 0; i < 4; i++)
+            for (int i = 0; i < 4; i++)
             {
                 result.e[down][across] += (lhs.e[down][i] * rhs.e[i][across]);
             }
@@ -127,7 +127,7 @@ operator*(const Mat4& lhs, const Mat4& rhs)
 }
 
 function Vec4
-operator*(const Mat4& m, const Vec4& v)
+operator*(Mat4 const& m, Vec4 const& v)
 {
     Vec4 result;
     result.x = m.e[0][0] * v.x   +   m.e[0][1] * v.y   +   m.e[0][2] * v.z   +   m.e[0][3] * v.w;
@@ -138,7 +138,7 @@ operator*(const Mat4& m, const Vec4& v)
 }
 
 function Mat4
-Mat4Identity()
+mat4_identity()
 {
     Mat4 result = {{
             { 1, 0, 0, 0 },
@@ -151,7 +151,7 @@ Mat4Identity()
 }
 
 function Mat4
-Mat4Translate(Vec3 t)
+mat4_translate(Vec3 t)
 {
     Mat4 result = {{
             { 1, 0, 0, t.x },
@@ -164,7 +164,7 @@ Mat4Translate(Vec3 t)
 }
 
 function Mat4
-Mat4Scale(f32 s)
+mat4_scale(f32 s)
 {
     Mat4 result = {{
             { s, 0, 0, 0 },
@@ -177,7 +177,7 @@ Mat4Scale(f32 s)
 }
 
 function Mat4
-Mat4Scale(Vec3 s)
+mat4_scale(Vec3 s)
 {
     Mat4 result = {{
             { s.x, 0, 0, 0 },
@@ -192,10 +192,10 @@ Mat4Scale(Vec3 s)
 #if !CRT_DISABLED
 
 function Mat4
-Mat4RotateX(f32 radians)
+mat4_rotate_x(f32 radians)
 {
-    f32 c = Cos(radians);
-    f32 s = Sin(radians);
+    f32 c = f32_cos(radians);
+    f32 s = f32_sin(radians);
 
     Mat4 result = {{
             { 1, 0, 0, 0 },
@@ -208,10 +208,10 @@ Mat4RotateX(f32 radians)
 }
 
 function Mat4
-Mat4RotateY(f32 radians)
+mat4_rotate_y(f32 radians)
 {
-    f32 c = Cos(radians);
-    f32 s = Sin(radians);
+    f32 c = f32_cos(radians);
+    f32 s = f32_sin(radians);
 
     Mat4 result = {{
             { c, 0, s, 0 },
@@ -224,10 +224,10 @@ Mat4RotateY(f32 radians)
 }
 
 function Mat4
-Mat4RotateZ(f32 radians)
+mat4_rotate_z(f32 radians)
 {
-    f32 c = Cos(radians);
-    f32 s = Sin(radians);
+    f32 c = f32_cos(radians);
+    f32 s = f32_sin(radians);
 
     Mat4 result = {{
             { c,-s, 0, 0 },
@@ -254,13 +254,16 @@ Mat4RotateZ(f32 radians)
 //  Z is "backwards"
 
 function Mat4
-Mat4Ortho(f32 height, f32 aspectRatio, f32 farDist, f32 zoom=1.0f)
+mat4_ortho(f32 height, f32 aspect_ratio, f32 far_dist, f32 zoom=1.0f)
 {
-    if (f32_approx_eq(zoom, 0)) zoom = 1.0f;
+    if (f32_approx_eq(zoom, 0))
+    {
+        zoom = 1.0f;
+    }
 
     // See FGED Vol 2 - Chapter 6.3.4
 
-    f32 width = height * aspectRatio;
+    f32 width = height * aspect_ratio;
 
     // Apply zoom
     width /= zoom;
@@ -268,15 +271,15 @@ Mat4Ortho(f32 height, f32 aspectRatio, f32 farDist, f32 zoom=1.0f)
 
     // The far distance is positive for user convenience, but since Z- is forward
     //  in camera space, the actual Z value is negated.
-    f32 farZCamera = -farDist;
+    f32 far_z_camera = -far_dist;
 
 #if 1
     // Used for Opengl where NDC has Z [-1 to 1]
-    f32 k0 = 2.0f / farZCamera;
+    f32 k0 = 2.0f / far_z_camera;
     f32 k1 = -1;
 #else
     // Used (untested) for DirectX where NDC has Z [0 to 1]
-    f32 k0 = 1.0f / farZCamera;
+    f32 k0 = 1.0f / far_z_camera;
     f32 k1 = 0;
 #endif
 
@@ -297,7 +300,7 @@ Mat4Ortho(f32 height, f32 aspectRatio, f32 farDist, f32 zoom=1.0f)
 #if !CRT_DISABLED
 
 function Mat4
-Mat4Perspective(f32 fovVertical, f32 aspectRatio, f32 nearDist, f32 farDist)
+mat4_perspective(f32 fov_vertical, f32 aspect_ratio, f32 near_dist, f32 far_dist)
 {
     // NOTE - FOV is in radians
 
@@ -315,16 +318,16 @@ Mat4Perspective(f32 fovVertical, f32 aspectRatio, f32 nearDist, f32 farDist)
     // |-s                         |+s
     // |___________-1______________|
 
-    f32 g = 1.0f / Tan(0.5f * fovVertical);
-    f32 s = aspectRatio;
+    f32 g = 1.0f / f32_tan(0.5f * fov_vertical);
+    f32 s = aspect_ratio;
 
     // NOTE - The distances are positive for user convenience, but since Z- is forward
     //  in camera space, the actual Z values should be negated. However, since Z+ is
     //  forward in clip space, we would negate them again. So ultimately, the convenient
     //  positive values that get passed in are the correct ones!
 
-    f32 n = nearDist;
-    f32 f = farDist;
+    f32 n = near_dist;
+    f32 f = far_dist;
 
 #if 1
     // Used for Opengl where NDC has Z [-1 to 1]
@@ -360,7 +363,7 @@ Mat4Perspective(f32 fovVertical, f32 aspectRatio, f32 nearDist, f32 farDist)
 }
 
 function Mat4
-Mat4LookAtDir(Vec3 pos, Vec3 dir, Vec3 up)
+mat4_look_at_dir(Vec3 pos, Vec3 dir, Vec3 up)
 {
     dir = vec_normalize_safe_or(dir, Vec3(0, 1, 0));
     up = vec_normalize_safe_or(up, dir + Vec3(0, 0, 1));
@@ -382,26 +385,16 @@ Mat4LookAtDir(Vec3 pos, Vec3 dir, Vec3 up)
             { 0, 0, 0, 1 }
         }};
 
-    Mat4 translation = Mat4Translate(-pos);
+    Mat4 translation = mat4_translate(-pos);
 
     Mat4 result = rotation * translation;
     return result;
 }
 
-#if 0
-function Mat4
-Mat4LookAtTarget(Vec3 pos, Vec3 target, Vec3 up)
-{
-    Vec3 dir = target - pos;
-    Mat4 result = Mat4LookAtDir(pos, dir, up);
-    return result;
-}
-#endif
-
 #endif // !CRT_DISABLED
 
-function const f32 *
-RowMajorPtr(const Mat4 * mat)
+function f32 const*
+mat_row_major_ptr(Mat4 const* mat)
 {
     return mat->e[0];
 }

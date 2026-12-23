@@ -90,7 +90,7 @@ io_supports_blob(Io_Vtable* io)
 
 inline bool io_is_deserializing(Io_Vtable* io)
 {
-    bool result = IsFlagSet(io->flags, Io_Visitor_Flags::DESERIALIZING);
+    bool result = flag_is_set(io->flags, Io_Visitor_Flags::DESERIALIZING);
     return result;
 }
 

@@ -1,4 +1,4 @@
-template<class T, uint N>
+template <typename T, uint N>
 struct Rect
 {
     Vec<T, N> min;
@@ -7,7 +7,7 @@ struct Rect
     Rect() = default;
 };
 
-template<class T, class U, uint N>
+template <typename T, typename U, uint N>
 function Rect<T, N>
 rect_convert(Rect<U, N> other)
 {
@@ -22,7 +22,7 @@ using Rect3 = Rect<f32, 3>;
 using Rect2i = Rect<i32, 2>;
 using Rect3i = Rect<i32, 3>;
 
-template<class T, uint N>
+template <typename T, uint N>
 function Vec<T, N>
 rect_center(Rect<T, N> const& rect)
 {
@@ -30,7 +30,7 @@ rect_center(Rect<T, N> const& rect)
     return result;
 }
 
-template<class T, uint N>
+template <typename T, uint N>
 function Vec<T, N>
 rect_dim(Rect<T, N> const& rect)
 {
@@ -38,7 +38,7 @@ rect_dim(Rect<T, N> const& rect)
     return result;
 }
 
-template<class T, uint N>
+template <typename T, uint N>
 function Rect<T, N>
 rect_from_min_max(Vec<T, N> min, Vec<T, N> max)
 {
@@ -48,7 +48,7 @@ rect_from_min_max(Vec<T, N> min, Vec<T, N> max)
     return result;
 }
 
-template<class T, uint N>
+template <typename T, uint N>
 function Rect<T, N>
 rect_from_points(Vec<T, N> const& p0, Vec<T, N> p1)
 {
@@ -58,7 +58,7 @@ rect_from_points(Vec<T, N> const& p0, Vec<T, N> p1)
     return result;
 }
 
-template<class T, uint N>
+template <typename T, uint N>
 function Rect<T, N>
 rect_from_min_dim(Vec<T, N> const& min, Vec<T, N> dim)
 {
@@ -68,7 +68,7 @@ rect_from_min_dim(Vec<T, N> const& min, Vec<T, N> dim)
     return result;
 }
 
-template<class T, uint N>
+template <typename T, uint N>
 function Rect<T, N>
 rect_from_center_dim(Vec<T, N> const& center, Vec<T, N> dim)
 {
@@ -78,7 +78,7 @@ rect_from_center_dim(Vec<T, N> const& center, Vec<T, N> dim)
     return result;
 }
 
-template<class T, uint N>
+template <typename T, uint N>
 function Rect<T, N>
 rect_from_center_half_dim(Vec<T, N> const& center, Vec<T, N> half_dim)
 {
@@ -88,7 +88,7 @@ rect_from_center_half_dim(Vec<T, N> const& center, Vec<T, N> half_dim)
     return result;
 }
 
-template<class T, uint N>
+template <typename T, uint N>
 function Rect<T, N>
 rect_from_rect_offset(Rect<T, N> const& original, T offset)
 {
@@ -98,7 +98,7 @@ rect_from_rect_offset(Rect<T, N> const& original, T offset)
     return result;
 }
 
-template<class T, uint N>
+template <typename T, uint N>
 function Rect<T, N>
 rect_from_rect_offset(Rect<T, N> const& original, Vec<T, N> offset)
 {
@@ -108,7 +108,7 @@ rect_from_rect_offset(Rect<T, N> const& original, Vec<T, N> offset)
     return result;
 }
 
-template<class T, uint N>
+template <typename T, uint N>
 function bool
 rect_contains_point(Rect<T, N> const& rect, Vec<T, N> point)
 {
@@ -121,7 +121,7 @@ rect_contains_point(Rect<T, N> const& rect, Vec<T, N> point)
     return result;
 }
 
-template<class T, uint N>
+template <typename T, uint N>
 function bool
 rect_is_zero(Rect<T, N> const& rect)
 {
@@ -133,7 +133,7 @@ rect_is_zero(Rect<T, N> const& rect)
     return result;
 }
 
-template<class T, uint N>
+template <typename T, uint N>
 function bool
 rect_has_area(Rect<T, N> const& rect)
 {

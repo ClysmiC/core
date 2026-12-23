@@ -22,8 +22,6 @@
  #define ENABLE_ASSERT BUILD_DEBUG
 #endif
 
-//#define DO_WHILE0(STATEMENT) do { STATEMENT } while(0)
-
 #if BUILD_DEBUG && ENABLE_ASSERT
 // TODO - better implementation of this...
  #define ASSERT_TRACKER_COUNT 100000
@@ -88,7 +86,7 @@ using uint = unsigned int;
 using u8 = uint8_t;
 using u16 = uint16_t;
 using u32 = uint32_t;
-using u64 =  uint64_t;
+using u64 = uint64_t;
 using uintptr = uintptr_t;
 
 using i8 = int8_t;

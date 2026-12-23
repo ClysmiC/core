@@ -81,7 +81,7 @@ function void
 io_json_writer_indent(Io_Json_Writer* io_json, int indent_delta=0)
 {
     if (io_json->ctx_stack.count > 0 &&
-        IsFlagSet(io_json->ctx_stack[io_json->ctx_stack.count - 1].flags, Io_Ctx_Flags::COMPACT))
+        flag_is_set(io_json->ctx_stack[io_json->ctx_stack.count - 1].flags, Io_Ctx_Flags::COMPACT))
         return;
 
     static u8 space_buffer[] = {
@@ -129,7 +129,7 @@ io_json_writer_object_begin(Io_Vtable* io, String name, Io_Ctx_Flags ctx_flags)
             io_pb_atom_u8(io, &comma, {});
         }
 
-        bool is_prev_compact = IsFlagSet(prev_ctx->flags, Io_Ctx_Flags::COMPACT);
+        bool is_prev_compact = flag_is_set(prev_ctx->flags, Io_Ctx_Flags::COMPACT);
         if (!is_prev_compact)
         {
             io_pb_atom_u8(io, &new_line, {});
@@ -169,7 +169,7 @@ io_json_writer_object_end(Io_Vtable* io)
         u8 close_brace = '}';
 
         Io_Json_Writer_Ctx* prev_ctx = array_peek_last(&io_json->ctx_stack);
-        bool is_prev_compact = IsFlagSet(prev_ctx->flags, Io_Ctx_Flags::COMPACT);
+        bool is_prev_compact = flag_is_set(prev_ctx->flags, Io_Ctx_Flags::COMPACT);
         if (!is_prev_compact)
         {
             io_pb_atom_u8(io, &new_line, {});
@@ -210,7 +210,7 @@ io_json_writer_array_begin_i32(Io_Vtable* io, i32* length, String name, Io_Ctx_F
             io_pb_atom_u8(io, &comma, {});
         }
 
-        bool is_prev_compact = IsFlagSet(prev_ctx->flags, Io_Ctx_Flags::COMPACT);
+        bool is_prev_compact = flag_is_set(prev_ctx->flags, Io_Ctx_Flags::COMPACT);
         if (!is_prev_compact)
         {
             io_pb_atom_u8(io, &new_line, {});
@@ -256,7 +256,7 @@ io_json_writer_array_end(Io_Vtable* io)
         u8 close_bracket = ']';
 
         Io_Json_Writer_Ctx* prev_ctx = array_peek_last(&io_json->ctx_stack);
-        bool is_prev_compact = IsFlagSet(prev_ctx->flags, Io_Ctx_Flags::COMPACT);
+        bool is_prev_compact = flag_is_set(prev_ctx->flags, Io_Ctx_Flags::COMPACT);
         if (!is_prev_compact)
         {
             io_pb_atom_u8(io, &new_line, {});
@@ -293,7 +293,7 @@ io_json_writer_atom_u64(Io_Vtable* io, u64* value, String name)
             io_pb_atom_u8(io, &comma, {});
         }
 
-        bool is_prev_compact = IsFlagSet(prev_ctx->flags, Io_Ctx_Flags::COMPACT);
+        bool is_prev_compact = flag_is_set(prev_ctx->flags, Io_Ctx_Flags::COMPACT);
         if (!is_prev_compact)
         {
             io_pb_atom_u8(io, &new_line, {});
@@ -345,7 +345,7 @@ io_json_writer_atom_i64(Io_Vtable* io, i64* value, String name)
             io_pb_atom_u8(io, &comma, {});
         }
 
-        bool is_prev_compact = IsFlagSet(prev_ctx->flags, Io_Ctx_Flags::COMPACT);
+        bool is_prev_compact = flag_is_set(prev_ctx->flags, Io_Ctx_Flags::COMPACT);
         if (!is_prev_compact)
         {
             io_pb_atom_u8(io, &new_line, {});
@@ -397,7 +397,7 @@ io_json_writer_atom_f64(Io_Vtable* io, f64* value, String name)
             io_pb_atom_u8(io, &comma, {});
         }
 
-        bool is_prev_compact = IsFlagSet(prev_ctx->flags, Io_Ctx_Flags::COMPACT);
+        bool is_prev_compact = flag_is_set(prev_ctx->flags, Io_Ctx_Flags::COMPACT);
         if (!is_prev_compact)
         {
             io_pb_atom_u8(io, &new_line, {});
@@ -450,7 +450,7 @@ io_json_writer_atom_string(Io_Vtable* io, String* string, Memory_Region memory, 
             io_pb_atom_u8(io, &comma, {});
         }
 
-        bool is_prev_compact = IsFlagSet(prev_ctx->flags, Io_Ctx_Flags::COMPACT);
+        bool is_prev_compact = flag_is_set(prev_ctx->flags, Io_Ctx_Flags::COMPACT);
         if (!is_prev_compact)
         {
             io_pb_atom_u8(io, &new_line, {});
@@ -480,8 +480,15 @@ io_json_writer_atom_string(Io_Vtable* io, String* string, Memory_Region memory, 
                 io_pb_atom_u8(io, &backslash, {});
             }
 
-            if (c == '\n')          c = 'n';
-            else if (c == '\t')     c = 't';
+            if (c == '\n')
+            {
+                c = 'n';
+            }
+            else if (c == '\t')
+            {
+                c = 't';
+            }
+
             io_pb_atom_u8(io, &c, {});
         }
 #else
@@ -553,8 +560,8 @@ io_json_writer_create(Memory_Region memory, int bytes_per_page, Io_Fn_File_Write
 {
     Io_Json_Writer result = {};
     result.memory = memory;
-    result.ctx_stack = DynArray<Io_Json_Writer_Ctx>(memory);
-    EnsureCapacity(&result.ctx_stack, 16);
+    result.ctx_stack = Dyn_Array<Io_Json_Writer_Ctx>(memory);
+    array_capacity_ensure(&result.ctx_stack, 16);
 
     result.io_file = io_file_writer_create(memory, bytes_per_page, file_write_all_pb);
     result.io_file.io_pb.vtable.flags |= Io_Visitor_Flags::TEXT;
@@ -590,7 +597,7 @@ io_json_writer_ext_push_new_writer(Io_Json_Writer_Ext* iox, String name)
 {
     Io_Json_Writer result = io_json_writer_create(iox->memory, iox->bytes_per_page, iox->file_write_all_pb);
 
-    Append(&iox->writer_stack, result);
+    array_append(&iox->writer_stack, result);
     io_json_writer_begin((Io_Vtable*)array_peek_last(&iox->writer_stack), name);
     return result;
 }
@@ -609,11 +616,11 @@ io_json_writer_ext_object_begin(Io_Vtable* io, String name, Io_Ctx_Flags ctx_fla
     Io_Json_Writer_Ext* iox = (Io_Json_Writer_Ext*)io;
     if (iox->writer_stack.count == 0)
     {
-        ASSERT_WARN(IsFlagSet(ctx_flags, Io_Ctx_Flags::EXTERNAL));
+        ASSERT_WARN(flag_is_set(ctx_flags, Io_Ctx_Flags::EXTERNAL));
         ctx_flags |= Io_Ctx_Flags::EXTERNAL;
     }
 
-    if (IsFlagSet(ctx_flags, Io_Ctx_Flags::EXTERNAL))
+    if (flag_is_set(ctx_flags, Io_Ctx_Flags::EXTERNAL))
     {
         if (iox->external_dir.length > 0)
         {
@@ -647,11 +654,11 @@ io_json_writer_ext_array_begin_i32(Io_Vtable* io, i32* length, String name, Io_C
     Io_Json_Writer_Ext* iox = (Io_Json_Writer_Ext*)io;
     if (iox->writer_stack.count == 0)
     {
-        ASSERT_WARN(IsFlagSet(ctx_flags, Io_Ctx_Flags::EXTERNAL));
+        ASSERT_WARN(flag_is_set(ctx_flags, Io_Ctx_Flags::EXTERNAL));
         ctx_flags |= Io_Ctx_Flags::EXTERNAL;
     }
 
-    if (IsFlagSet(ctx_flags, Io_Ctx_Flags::EXTERNAL))
+    if (flag_is_set(ctx_flags, Io_Ctx_Flags::EXTERNAL))
     {
         if (iox->external_dir.length > 0)
         {
@@ -736,7 +743,7 @@ io_json_writer_ext_create(
     Io_Json_Writer_Ext result = {};
     result.memory = memory;
     result.external_dir = string_create(external_dir, memory);
-    result.writer_stack = DynArray<Io_Json_Writer>(memory);
+    result.writer_stack = Dyn_Array<Io_Json_Writer>(memory);
     result.bytes_per_page = bytes_per_page;
     result.file_write_all_pb = file_write_all_pb;
 
@@ -855,7 +862,7 @@ io_json_reader_match_and_consume_all(Io_Json_Reader* io_json, Slice<u8 const> va
 }
 
 function int
-io_json_reader_consume_all_until_unescaped(Io_Json_Reader* io_json, u8 until, bool *found)
+io_json_reader_consume_all_until_unescaped(Io_Json_Reader* io_json, u8 until, bool* found)
 {
     Slice_Reader* slice_reader = &io_json->io_slice.reader;
     int result = 0;
@@ -1275,7 +1282,7 @@ function Slice<f32>
 io_json_reader_parse_array_f32(Io_Json_Reader* io_json, Io_Json_Value array_value)
 {
     // Result is valid as long as reader memory is valid. Caller may want to copy out into own memory.
-    DynArray<f32> result(io_json->memory);
+    Dyn_Array<f32> result(io_json->memory);
 
     // Transiently parsing with a dummy reader; no side-effect on the parameter.
     Io_Json_Reader dummy_reader = *io_json;
@@ -1309,7 +1316,7 @@ io_json_reader_parse_array_f32(Io_Json_Reader* io_json, Io_Json_Value array_valu
             }
 
             String item_value_str = string_create(io_json, item_value);
-            Append(&result, f32_parse(item_value_str));
+            array_append(&result, f32_parse(item_value_str));
         }
     }
 
@@ -1815,8 +1822,8 @@ io_json_reader_create(Memory_Region memory, Io_Fn_File_Read file_read_all)
 {
     Io_Json_Reader result = {};
     result.memory = memory;
-    result.ctx_stack = DynArray<Io_Json_Reader_Ctx>(memory);
-    EnsureCapacity(&result.ctx_stack, 16);
+    result.ctx_stack = Dyn_Array<Io_Json_Reader_Ctx>(memory);
+    array_capacity_ensure(&result.ctx_stack, 16);
 
     result.io_slice = {};
     result.file_loaded = false;
@@ -1860,7 +1867,7 @@ io_json_reader_ext_push_new_reader(Io_Json_Reader_Ext* iox, String name)
 
     Io_Json_Reader result = io_json_reader_create(iox->memory, iox->file_read_all);
 
-    Append(&iox->reader_stack, result);
+    array_append(&iox->reader_stack, result);
     io_json_reader_begin((Io_Vtable*)array_peek_last(&iox->reader_stack), name);
     return result;
 }
@@ -1879,11 +1886,11 @@ io_json_reader_ext_object_begin(Io_Vtable* io, String name, Io_Ctx_Flags ctx_fla
     Io_Json_Reader_Ext* iox = (Io_Json_Reader_Ext*)io;
     if (iox->reader_stack.count == 0)
     {
-        ASSERT_WARN(IsFlagSet(ctx_flags, Io_Ctx_Flags::EXTERNAL));
+        ASSERT_WARN(flag_is_set(ctx_flags, Io_Ctx_Flags::EXTERNAL));
         ctx_flags |= Io_Ctx_Flags::EXTERNAL;
     }
 
-    if (IsFlagSet(ctx_flags, Io_Ctx_Flags::EXTERNAL))
+    if (flag_is_set(ctx_flags, Io_Ctx_Flags::EXTERNAL))
     {
         io_json_reader_ext_push_new_reader(iox, name);
     }
@@ -1912,11 +1919,11 @@ io_json_reader_ext_array_begin_i32(Io_Vtable* io, i32* length, String name, Io_C
     Io_Json_Reader_Ext* iox = (Io_Json_Reader_Ext*)io;
     if (iox->reader_stack.count == 0)
     {
-        ASSERT_WARN(IsFlagSet(ctx_flags, Io_Ctx_Flags::EXTERNAL));
+        ASSERT_WARN(flag_is_set(ctx_flags, Io_Ctx_Flags::EXTERNAL));
         ctx_flags |= Io_Ctx_Flags::EXTERNAL;
     }
 
-    if (IsFlagSet(ctx_flags, Io_Ctx_Flags::EXTERNAL))
+    if (flag_is_set(ctx_flags, Io_Ctx_Flags::EXTERNAL))
     {
         io_json_reader_ext_push_new_reader(iox, name);
     }
@@ -1997,7 +2004,7 @@ io_json_reader_ext_create(
     Io_Json_Reader_Ext result = {};
     result.memory = memory;
     result.external_dir = string_create(external_dir, memory);
-    result.reader_stack = DynArray<Io_Json_Reader>(memory);
+    result.reader_stack = Dyn_Array<Io_Json_Reader>(memory);
     result.file_read_all = file_read_all;
 
     result.vtable.flags |= (Io_Visitor_Flags::TEXT | Io_Visitor_Flags::DESERIALIZING);

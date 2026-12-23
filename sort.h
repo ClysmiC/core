@@ -13,64 +13,68 @@ inline int f64_compare(f64 const& lhs, f64 const& rhs) { return (lhs > rhs) - (l
 
 // NOTE - If not found, returns a negative value that can be bit-flipped with ~
 //    to find the index that the item *should* go into to keep the list sorted
-template <class T, class FN_COMPARATOR>
-int BinarySearch(Slice<T> sorted, T const& item, int iLow, int iHigh, FN_COMPARATOR compare)
+template <typename T, typename FN_COMPARATOR>
+function int
+binary_search(Slice<T> sorted, T const& item, int i_low, int i_high, FN_COMPARATOR compare)
 {
     if (sorted.count <= 0)
         return ~0;
 
-    iLow = clamp(iLow, 0, sorted.count - 1);
-    iHigh = clamp(iHigh, 0, sorted.count - 1); // NOTE - iHigh is inclusive! Hmm should it be?
+    i_low = clamp(i_low, 0, sorted.count - 1);
+    i_high = clamp(i_high, 0, sorted.count - 1); // NOTE - i_high is inclusive! Hmm should it be?
 
-    while (iHigh >= iLow)
+    while (i_high >= i_low)
     {
-        int iCandidate = (iLow + iHigh) / 2;
-        T* candidate = sorted.items + iCandidate;
+        int i_candidate = (i_low + i_high) / 2;
+        T* candidate = sorted.items + i_candidate;
 
-        int compareResult = compare(item, *candidate);
-        if (compareResult == 0)
-            return iCandidate;
+        int compare_result = compare(item, *candidate);
+        if (compare_result == 0)
+            return i_candidate;
 
-        if (compareResult > 0)
+        if (compare_result > 0)
         {
-            iLow = iCandidate + 1;
+            i_low = i_candidate + 1;
         }
-        else if (compareResult < 0)
+        else if (compare_result < 0)
         {
-            iHigh = iCandidate - 1;
+            i_high = i_candidate - 1;
         }
     }
 
-    int result = ~iLow;
+    int result = ~i_low;
     ASSERT(result < 0);
     return result;
 }
 
-template <class T, class FN_COMPARATOR>
-int BinarySearch(Slice<T> sorted, T const& item, FN_COMPARATOR compare)
+template <typename T, typename FN_COMPARATOR>
+function int
+binary_search(Slice<T> sorted, T const& item, FN_COMPARATOR compare)
 {
-    int result = BinarySearch(sorted, item, 0, sorted.count - 1, compare);
+    int result = binary_search(sorted, item, 0, sorted.count - 1, compare);
     return result;
 }
 
-template <class T, class FN_COMPARATOR>
-void InsertSorted(DynArray<T> * array, T const& item, FN_COMPARATOR compare)
+template <typename T, typename FN_COMPARATOR>
+function void
+array_insert_sorted(Dyn_Array<T>* array, T const& item, FN_COMPARATOR compare)
 {
-    int index = BinarySearch(slice_create(*array), item, compare);
+    int index = binary_search(slice_create(*array), item, compare);
     if (index < 0)
     {
         index = ~index;
     }
 
-    Insert(array, item, index);
+    array_insert(array, item, index);
 }
 
-template <class T, class FN_COMPARATOR>
-void BubbleSort(Slice<T> slice, FN_COMPARATOR compare)
+template <typename T, typename FN_COMPARATOR>
+function void
+bubble_sort(Slice<T> slice, FN_COMPARATOR compare)
 {
     for (int i = 0; i < slice.count - 1; i++)
     {
-        bool swappedAny = false;
+        bool any_swapped = false;
         for (int j = 0; j < slice.count - 1 - i; j++)
         {
             T* t0 = slice + j;
@@ -81,22 +85,23 @@ void BubbleSort(Slice<T> slice, FN_COMPARATOR compare)
                 T temp = *t0;
                 *t0 = *t1;
                 *t1 = temp;
-                swappedAny = true;
+                any_swapped = true;
             }
         }
 
         // Early-out if we detect already sorted. Advantage of bubble sort! :)
-        if (!swappedAny)
+        if (!any_swapped)
             return;
     }
 }
 
-template <class T, class FN_COMPARATOR, class CONTEXT>
-void BubbleSort(Slice<T> slice, FN_COMPARATOR compare, CONTEXT const& context)
+template <typename T, typename FN_COMPARATOR, typename CONTEXT>
+function void
+bubble_sort(Slice<T> slice, FN_COMPARATOR compare, CONTEXT const& context)
 {
     for (int i = 0; i < slice.count - 1; i++)
     {
-        bool swappedAny = false;
+        bool any_swapped = false;
         for (int j = 0; j < slice.count - 1 - i; j++)
         {
             T* t0 = slice + j;
@@ -107,23 +112,24 @@ void BubbleSort(Slice<T> slice, FN_COMPARATOR compare, CONTEXT const& context)
                 T temp = *t0;
                 *t0 = *t1;
                 *t1 = temp;
-                swappedAny = true;
+                any_swapped = true;
             }
         }
 
         // Early-out if we detect already sorted. Advantage of bubble sort! :)
-        if (!swappedAny)
+        if (!any_swapped)
             return;
     }
 }
 
 // User-provided swap function, so the context can sort parallel arrays in 1 sort call
-template <class T, class FN_COMPARATOR, class CONTEXT, class FN_SWAP>
-void BubbleSort(Slice<T> slice, FN_COMPARATOR compare, FN_SWAP swap, CONTEXT const& context)
+template <typename T, typename FN_COMPARATOR, typename CONTEXT, typename FN_SWAP>
+function void
+bubble_sort(Slice<T> slice, FN_COMPARATOR compare, FN_SWAP swap, CONTEXT const& context)
 {
     for (int i = 0; i < slice.count - 1; i++)
     {
-        bool swappedAny = false;
+        bool any_swapped = false;
         for (int j = 0; j < slice.count - 1 - i; j++)
         {
             T* t0 = slice + j;
@@ -132,36 +138,37 @@ void BubbleSort(Slice<T> slice, FN_COMPARATOR compare, FN_SWAP swap, CONTEXT con
             if (compare(context, *t0, *t1) > 0)
             {
                 swap(context, j, j + 1);
-                swappedAny = true;
+                any_swapped = true;
             }
         }
 
         // Early-out if we detect already sorted. Advantage of bubble sort! :)
-        if (!swappedAny)
+        if (!any_swapped)
             return;
     }
 }
 
-template <class T, class FN_COMPARATOR>
+template <typename T, typename FN_COMPARATOR>
 function void
-BubbleSort(DynArray<T>* array, FN_COMPARATOR compare)
+bubble_sort(Dyn_Array<T>* array, FN_COMPARATOR compare)
 {
-    BubbleSort(slice_create(*array), compare);
+    bubble_sort(slice_create(*array), compare);
 }
 
-template <class T, class FN_COMPARATOR>
+template <typename T, typename FN_COMPARATOR>
 function void
-BubbleSort(T* items, int count, FN_COMPARATOR compare)
+bubble_sort(T* items, int count, FN_COMPARATOR compare)
 {
-    BubbleSort(slice_create(items, count), compare);
+    bubble_sort(slice_create(items, count), compare);
 }
 
-template <class T, class FN_COMPARATOR>
-void BubbleSortByPtr(Slice<T> slice, FN_COMPARATOR compare)
+template <typename T, typename FN_COMPARATOR>
+function void
+bubble_sort_by_ptr(Slice<T> slice, FN_COMPARATOR compare)
 {
     for (int i = 0; i < slice.count - 1; i++)
     {
-        bool swappedAny = false;
+        bool any_swapped = false;
         for (int j = 0; j < slice.count - 1 - i; j++)
         {
             T* t0 = slice + j;
@@ -172,29 +179,29 @@ void BubbleSortByPtr(Slice<T> slice, FN_COMPARATOR compare)
                 T temp = *t0;
                 *t0 = *t1;
                 *t1 = temp;
-                swappedAny = true;
+                any_swapped = true;
             }
         }
 
         // Early-out if we detect already sorted. Advantage of bubble sort! :)
-        if (!swappedAny)
+        if (!any_swapped)
             return;
     }
 }
 
-template <class T, class FN_COMPARATOR>
+template <typename T, typename FN_COMPARATOR>
 function void
-BubbleSortByPtr(DynArray<T>* array, FN_COMPARATOR compare)
+bubble_sort_by_ptr(Dyn_Array<T>* array, FN_COMPARATOR compare)
 {
     // NOTE - The array param technically doesn't need to be a pointer, but since
     //  we are potentially modifying the items array, a pointer communicates the intent better.
 
-    BubbleSortByPtr(slice_create(*array), compare);
+    bubble_sort_by_ptr(slice_create(*array), compare);
 }
 
-template <class T, class FN_COMPARATOR>
+template <typename T, typename FN_COMPARATOR>
 function void
-BubbleSortByPtr(T* items, int count, FN_COMPARATOR compare)
+bubble_sort_by_ptr(T* items, int count, FN_COMPARATOR compare)
 {
-    BubbleSortByPtr(slice_create(items, count), compare);
+    bubble_sort_by_ptr(slice_create(items, count), compare);
 }

@@ -199,7 +199,7 @@ gap_buffer_clear_selection(Gap_Buffer* gb, int selection_mark)
         return;
 
     gb->gap_start = selection.start;
-    gb->gap_size += selection.length;;
+    gb->gap_size += selection.length;
 
     ASSERT(gb->gap_start + gb->gap_size <= gb->capacity);
 }

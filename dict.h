@@ -4,25 +4,25 @@
 
 // FNV-1a : http://www.isthe.com/chongo/tech/comp/fnv/
 function u32
-BuildHash(const void* pBytes, int cBytes, unsigned int runningHash)
+hash_build(void const* bytes, int byte_count, unsigned int running_hash)
 {
-    unsigned int result = runningHash;
-    static const unsigned int s_fnvPrime = 16777619;
+    unsigned int result = running_hash;
+    unsigned int constexpr FNV_PRIME = 16777619;
 
-    for (int i = 0; i < cBytes; i++)
+    for (int i = 0; i < byte_count; i++)
     {
         // @Slow - do this loop with uint64 to go faster?
-        result ^= static_cast<const char*>(pBytes)[i];
-        result *= s_fnvPrime;
+        result ^= static_cast<char const*>(bytes)[i];
+        result *= FNV_PRIME;
     }
 
     return result;
 }
 
 function u32
-BuildHashzstr(const char* zstr, unsigned int runningHash)
+hash_build_zstr(char const* zstr, unsigned int running_hash)
 {
-    unsigned int result = runningHash;
+    unsigned int result = running_hash;
     unsigned int constexpr PRIME = 16777619;
 
     while (*zstr)
@@ -36,10 +36,10 @@ BuildHashzstr(const char* zstr, unsigned int runningHash)
 }
 
 function u32
-StartHash(const void* pBytes=nullptr, int cBytes=0)
+hash_start(void const* bytes=nullptr, int byte_count=0)
 {
-    static const unsigned int s_fnvOffsetBasis = 2166136261;
-    return BuildHash(pBytes, cBytes, s_fnvOffsetBasis);
+    unsigned int constexpr FNV_OFFSET_BASIS = 2166136261;
+    return hash_build(bytes, byte_count, FNV_OFFSET_BASIS);
 }
 
 function u32
@@ -95,7 +95,10 @@ f32_hash(f32 const& value)
     mem_copy(&bits, &value, sizeof(f32));
 
     // Normalize -0.0 to 0.0
-    if ((bits & 0x7FFFFFFF) == 0) bits = 0;
+    if ((bits & 0x7FFFFFFF) == 0)
+    {
+        bits = 0;
+    }
 
     // Treat all NaNs the same... maybe not that useful since we still use == for f32_eq(..)
     if ((bits & 0x7F800000) == 0x7F800000 && (bits & 0x007FFFFF) != 0)
@@ -123,14 +126,14 @@ inline u32 u16_identity(u16 const& value) { return value; }
 inline u32 u32_identity(u32 const& value) { return value; }
 
 function unsigned int
-StartHashzstr(const char* zstr)
+hash_start_zstr(char const* zstr)
 {
-    static const unsigned int s_fnvOffsetBasis = 2166136261;
-    return BuildHashzstr(zstr, s_fnvOffsetBasis);
+    unsigned int constexpr FNV_OFFSET_BASIS = 2166136261;
+    return hash_build_zstr(zstr, FNV_OFFSET_BASIS);
 }
 
 function unsigned int
-CombineHash(unsigned int hash0, unsigned int hash1)
+hash_combine(unsigned int hash0, unsigned int hash1)
 {
     return hash0 ^ 37 * hash1;
 }
@@ -175,7 +178,10 @@ struct Dict
         Iter& operator++()
         {
             cursor++;
-            while (cursor < end && cursor->hash < Kvp::HASH_VALID_MIN) cursor++;
+            while (cursor < end && cursor->hash < Kvp::HASH_VALID_MIN)
+            {
+                cursor++;
+            }
             return *this;
         }
     };
@@ -189,7 +195,10 @@ struct Dict
         Const_Iter& operator++()
         {
             cursor++;
-            while (cursor < end && cursor->hash < Kvp::HASH_VALID_MIN) cursor++;
+            while (cursor < end && cursor->hash < Kvp::HASH_VALID_MIN)
+            {
+                cursor++;
+            }
             return *this;
         }
     };
@@ -199,7 +208,11 @@ struct Dict
     {
         if (count == 0) return end();
         Iter result = Iter{ items, items + capacity };
-        if (items[0].hash < Kvp::HASH_VALID_MIN) ++result; // overloaded ++ iterates until valid 
+        if (items[0].hash < Kvp::HASH_VALID_MIN)
+        {
+            // overloaded ++ iterates until valid
+            ++result;
+        }
         return result;
     }
     Const_Iter end() const { return Const_Iter{ items + capacity, items + capacity }; }
@@ -207,7 +220,11 @@ struct Dict
     {
         if (count == 0) return end();
         Const_Iter result = Const_Iter{ items, items + capacity };
-        if (items[0].hash < Kvp::HASH_VALID_MIN) ++result; // overloaded ++ iterates until valid 
+        if (items[0].hash < Kvp::HASH_VALID_MIN)
+        {
+            // overloaded ++ iterates until valid
+            ++result;
+        }
         return result;
     }
 };
@@ -222,7 +239,10 @@ dict_add_key_unchecked(Dict<K, V>* dict, K const& key)
     dict_ensure_capacity(dict, dict->count_filled + 1);
 
     u32 hash = dict->key_hash(key);
-    if (hash < Kvp::HASH_VALID_MIN) hash += Kvp::HASH_VALID_MIN;
+    if (hash < Kvp::HASH_VALID_MIN)
+    {
+        hash += Kvp::HASH_VALID_MIN;
+    }
 
     u32 mask = dict->capacity - 1;
     i32 index = hash & mask;
@@ -291,7 +311,7 @@ dict_ensure_capacity(Dict<K, V>* dict, i32 capacity)
     dict->capacity = new_capacity;
 
     // Clear all slots to unoccupied
-    for (Kvp* kvp: ByPtr(slice_create(dict->items, dict->capacity)))
+    for (Kvp* kvp: iter_by_ptr(slice_create(dict->items, dict->capacity)))
     {
         kvp->hash = Kvp::HASH_UNOCCUPIED;
     }
@@ -326,7 +346,10 @@ dict_find_kvp_ptr(Dict<K, V> const& dict, K const& key)
     }
 
     u32 hash = dict.key_hash(key);
-    if (hash < Kvp::HASH_VALID_MIN) hash += Kvp::HASH_VALID_MIN;
+    if (hash < Kvp::HASH_VALID_MIN)
+    {
+        hash += Kvp::HASH_VALID_MIN;
+    }
 
     u32 mask = dict.capacity - 1;
     i32 index = hash & mask;
@@ -373,11 +396,17 @@ dict_find(Dict<K, V> const& dict, K const& key, bool* success=nullptr)
 {
     if (V* result = dict_find_ptr(dict, key))
     {
-        if (success) *success = true;
+        if (success)
+        {
+            *success = true;
+        }
         return *result;
     }
 
-    if (success) *success = false;
+    if (success)
+    {
+        *success = false;
+    }
     return V{};
 }
 
@@ -665,7 +694,7 @@ dict_reset(Dict<K, V>* dict)
 // Convenience wrapper for when you don't care about the values. Most functionality is
 //  still exposed through the dict(..) API. The idiom is to set the key's value to
 //  true to add it to the set.
-template<typename K>
+template <typename K>
 using Set = Dict<K, bool>;
 
 template <typename K>

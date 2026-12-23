@@ -1,4 +1,4 @@
-template<class T, uint N>
+template <typename T, uint N>
 struct Vec
 {
     STATIC_ASSERT(N > 0);
@@ -12,43 +12,52 @@ struct Vec
     Vec() = default;
 };
 
-template<class T, class U, uint N>
+template <typename T, typename U, uint N>
 function Vec<T, N>
 vec_convert(Vec<U, N> from)
 {
     Vec<T, N> result;
-    for (int i = 0; i < N; i++) result[i] = T(from[i]);
+    for (int i = 0; i < N; i++)
+    {
+        result[i] = T(from[i]);
+    }
     return result;
 }
 
-template<class T, uint N>
+template <typename T, uint N>
 function Vec<T, N>
 operator+(Vec<T, N> rhs)
 {
     return rhs;
 }
 
-template<class T, uint N>
+template <typename T, uint N>
 function Vec<T, N>
 operator-(Vec<T, N> rhs)
 {
     Vec<T, N> result;
-    for (int i = 0; i < N; i++) result[i] = -rhs[i];
+    for (int i = 0; i < N; i++)
+    {
+        result[i] = -rhs[i];
+    }
 
     return result;
 }
 
-template<class T, uint N>
+template <typename T, uint N>
 function Vec<T, N>
 operator+(Vec<T, N> lhs, Vec<T, N> rhs)
 {
     Vec<T, N> result;
-    for (int i = 0; i < N; i++) result[i] = lhs[i] + rhs[i];
+    for (int i = 0; i < N; i++)
+    {
+        result[i] = lhs[i] + rhs[i];
+    }
 
     return result;
 }
 
-template<class T, uint N>
+template <typename T, uint N>
 function Vec<T, N>&
 operator+=(Vec<T, N>& lhs, Vec<T, N> rhs)
 {
@@ -56,17 +65,20 @@ operator+=(Vec<T, N>& lhs, Vec<T, N> rhs)
     return lhs;
 }
 
-template<class T, uint N>
+template <typename T, uint N>
 function Vec<T, N>
 operator-(Vec<T, N> lhs, Vec<T, N> rhs)
 {
     Vec<T, N> result;
-    for (int i = 0; i < N; i++) result[i] = lhs[i] - rhs[i];
+    for (int i = 0; i < N; i++)
+    {
+        result[i] = lhs[i] - rhs[i];
+    }
 
     return result;
 }
 
-template<class T, uint N>
+template <typename T, uint N>
 function Vec<T, N>&
 operator-=(Vec<T, N>& lhs, Vec<T, N> rhs)
 {
@@ -74,23 +86,26 @@ operator-=(Vec<T, N>& lhs, Vec<T, N> rhs)
     return lhs;
 }
 
-template<class T, uint N, class U>
+template <typename T, uint N, typename U>
 function Vec<T, N>
 operator*(Vec<T, N> lhs, U rhs)
 {
     Vec<T, N> result;
-    for (int i = 0; i < N; i++) result[i] = (T)(lhs[i] * rhs);
+    for (int i = 0; i < N; i++)
+    {
+        result[i] = (T)(lhs[i] * rhs);
+    }
     return result;
 }
 
-template<class T, uint N, class U>
+template <typename T, uint N, typename U>
 function Vec<T, N>
 operator*(U lhs, Vec<T, N> rhs)
 {
     return rhs * lhs;
 }
 
-template<class T, uint N, class U>
+template <typename T, uint N, typename U>
 function Vec<T, N>&
 operator*=(Vec<T, N>& lhs, U rhs)
 {
@@ -98,27 +113,33 @@ operator*=(Vec<T, N>& lhs, U rhs)
     return lhs;
 }
 
-template<class T, uint N, class U>
+template <typename T, uint N, typename U>
 function Vec<T, N>
 operator/(Vec<T, N> lhs, U rhs)
 {
     Vec<T, N> result;
-    for (int i = 0; i < N; i++) result[i] = lhs[i] / rhs;
+    for (int i = 0; i < N; i++)
+    {
+        result[i] = lhs[i] / rhs;
+    }
 
     return result;
 }
 
-template<class T, uint N, class U>
+template <typename T, uint N, typename U>
 function Vec<T, N>
 operator/(U lhs, Vec<T, N> rhs)
 {
     Vec<T, N> result;
-    for (int i = 0; i < N; i++) result[i] = lhs / rhs[i];
+    for (int i = 0; i < N; i++)
+    {
+        result[i] = lhs / rhs[i];
+    }
 
     return result;
 }
 
-template<class T, uint N, class U>
+template <typename T, uint N, typename U>
 function Vec<T, N>&
 operator/=(Vec<T, N>& lhs, U rhs)
 {
@@ -126,17 +147,20 @@ operator/=(Vec<T, N>& lhs, U rhs)
     return lhs;
 }
 
-template<class T, uint N>
+template <typename T, uint N>
 function bool
 operator==(Vec<T, N> const& lhs, Vec<T, N> const& rhs)
 {
     bool result = true;
-    for (int i = 0; i < N; i++) result &= (lhs[i] == rhs[i]);
+    for (int i = 0; i < N; i++)
+    {
+        result &= (lhs[i] == rhs[i]);
+    }
 
     return result;
 }
 
-template<class T, uint N>
+template <typename T, uint N>
 function bool
 operator!=(Vec<T, N> const& lhs, Vec<T, N> const& rhs)
 {
@@ -144,87 +168,111 @@ operator!=(Vec<T, N> const& lhs, Vec<T, N> const& rhs)
     return result;
 }
 
-template<class T, uint N>
+template <typename T, uint N>
 function Vec<T, N>
 vec_hadamard(Vec<T, N> lhs, Vec<T, N> rhs)
 {
     Vec<T, N> result;
-    for (int i = 0; i < N; i++) result[i] = lhs[i] * rhs[i];
+    for (int i = 0; i < N; i++)
+    {
+        result[i] = lhs[i] * rhs[i];
+    }
 
     return result;
 }
 
-template<class T, uint N>
+template <typename T, uint N>
 function Vec<T, N>
 vec_hadamard_divide_safe_0(Vec<T, N> lhs, Vec<T, N> rhs)
 {
     Vec<T, N> result;
-    for (int i = 0; i < N; i++) result[i] = divide_safe_0(lhs[i], rhs[i]);
+    for (int i = 0; i < N; i++)
+    {
+        result[i] = divide_safe_0(lhs[i], rhs[i]);
+    }
 
     return result;
 }
 
-template<class T, uint N>
+template <typename T, uint N>
 function Vec<T, N>
 vec_min(Vec<T, N> v0, Vec<T, N> v1)
 {
     Vec<T, N> result;
-    for (int i = 0; i < N; i++) result[i] = min(v0[i], v1[i]);
+    for (int i = 0; i < N; i++)
+    {
+        result[i] = min(v0[i], v1[i]);
+    }
 
     return result;
 }
 
-template<class T, uint N>
+template <typename T, uint N>
 function Vec<T, N>
 vec_max(Vec<T, N> v0, Vec<T, N> v1)
 {
     Vec<T, N> result;
-    for (int i = 0; i < N; i++) result[i] = max(v0[i], v1[i]);
+    for (int i = 0; i < N; i++)
+    {
+        result[i] = max(v0[i], v1[i]);
+    }
 
     return result;
 }
 
-template<class T, uint N>
+template <typename T, uint N>
 function Vec<T, N>
 vec_abs(Vec<T, N> v)
 {
     Vec<T, N> result;
-    for (int i = 0; i < N; i++) result[i] = Abs(v[i]);
+    for (int i = 0; i < N; i++)
+    {
+        result[i] = abs_of(v[i]);
+    }
 
     return result;
 }
 
-template<uint N>
+template <uint N>
 function Vec<i32, N>
 vec_floor(Vec<f32, N> v)
 {
     Vec<i32, N> result;
-    for (int i = 0; i < N; i++) result[i] = i32_from_f32_floor(v[i]);
+    for (int i = 0; i < N; i++)
+    {
+        result[i] = i32_from_f32_floor(v[i]);
+    }
 
     return result;
 }
 
-template<uint N>
+template <uint N>
 function Vec<i32, N>
 vec_ceil(Vec<f32, N> v)
 {
     Vec<i32, N> result;
-    for (int i = 0; i < N; i++) result[i] = i32_from_f32_ceil(v[i]);
+    for (int i = 0; i < N; i++)
+    {
+        result[i] = i32_from_f32_ceil(v[i]);
+    }
 
     return result;
 }
 
-template<class T, uint N>
+template <typename T, uint N>
 function auto
 vec_dot(Vec<T, N> lhs, Vec<T, N> rhs)
 {
     decltype(lhs[0] * rhs[0]) result = 0;
-    for (int i = 0; i < N; i++) result += lhs[i] * rhs[i];
+    for (int i = 0; i < N; i++)
+    {
+        result += lhs[i] * rhs[i];
+    }
 
     return result;
 }
 
-template<class T, uint N>
+template <typename T, uint N>
 function auto
 vec_length_sq(Vec<T, N> v)
 {
@@ -232,7 +280,7 @@ vec_length_sq(Vec<T, N> v)
     return result;
 }
 
-template<class T, uint N>
+template <typename T, uint N>
 function auto
 vec_dist_sq(Vec<T, N> v0, Vec<T, N> v1)
 {
@@ -241,7 +289,7 @@ vec_dist_sq(Vec<T, N> v0, Vec<T, N> v1)
 }
 
 #if !CRT_DISABLED
-template<class T, uint N>
+template <typename T, uint N>
 function T
 vec_length(Vec<T, N> v)
 {
@@ -250,7 +298,7 @@ vec_length(Vec<T, N> v)
     return result;
 }
 
-template<class T, uint N>
+template <typename T, uint N>
 function Vec<T, N>
 vec_normalize_unsafe(Vec<T, N> v)
 {
@@ -258,7 +306,7 @@ vec_normalize_unsafe(Vec<T, N> v)
     return result;
 }
 
-template<class T, uint N>
+template <typename T, uint N>
 function Vec<T, N>
 vec_normalize_safe_or(Vec<T, N> v, Vec<T, N> fallback)
 {
@@ -270,7 +318,7 @@ vec_normalize_safe_or(Vec<T, N> v, Vec<T, N> fallback)
     return result;
 }
 
-template<class T, uint N>
+template <typename T, uint N>
 function Vec<T, N>
 vec_normalize_safe_0(Vec<T, N> v)
 {
@@ -279,7 +327,7 @@ vec_normalize_safe_0(Vec<T, N> v)
 }
 #endif
 
-template<class T, uint N>
+template <typename T, uint N>
 function Vec<T, N>
 vec_project(Vec<T, N> vec, Vec<T, N> onto)
 {
@@ -287,7 +335,7 @@ vec_project(Vec<T, N> vec, Vec<T, N> onto)
     return result;
 }
 
-template<class T, uint N>
+template <typename T, uint N>
 function Vec<T, N>
 vec_reject(Vec<T, N> vec, Vec<T, N> onto)
 {
@@ -295,7 +343,7 @@ vec_reject(Vec<T, N> vec, Vec<T, N> onto)
     return result;
 }
 
-template<class T, uint N>
+template <typename T, uint N>
 function bool
 vec_is_zero(Vec<T, N> const& vec)
 {
@@ -306,7 +354,7 @@ vec_is_zero(Vec<T, N> const& vec)
 
 // --- Specialize for 2, 3, 4, to provide aliases like x, y, xy, z, etc.
 
-template<class T>
+template <typename T>
 struct Vec<T, 2>
 {
     union
@@ -324,7 +372,7 @@ struct Vec<T, 2>
     explicit constexpr  Vec(T x, T y) :     x(x),       y(y)        {}
 };
 
-template<class T>
+template <typename T>
 struct Vec<T, 3>
 {
     union
@@ -343,7 +391,7 @@ struct Vec<T, 3>
     explicit constexpr  Vec(T x, T y, T z) :        x(x),       y(y),       z(z)        {}
 };
 
-template<class T>
+template <typename T>
 function Vec<T, 3>
 vec_cross(Vec<T, 3> lhs, Vec<T, 3> rhs)
 {
@@ -354,7 +402,7 @@ vec_cross(Vec<T, 3> lhs, Vec<T, 3> rhs)
     return result;
 }
 
-template<class T>
+template <typename T>
 function auto
 vec_cross_xy(Vec<T, 2> lhs, Vec<T, 2> rhs)
 {
@@ -362,7 +410,7 @@ vec_cross_xy(Vec<T, 2> lhs, Vec<T, 2> rhs)
     return result;
 }
 
-template<class T>
+template <typename T>
 struct Vec<T, 4>
 {
     union

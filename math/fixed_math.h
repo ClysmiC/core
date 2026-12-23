@@ -1,4 +1,4 @@
-namespace fxp
+namespace FXP
 {
 
 struct fix32
@@ -671,5 +671,4 @@ anglex_from_vec(Vec2x v)
     return anglex(angle);
 }
 
-} // namespace fxp
-
+} // namespace FXP

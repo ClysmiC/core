@@ -82,8 +82,8 @@ struct Fuzz_Alloc
     bool tracked;
 };
 
-static constexpr int MAX_REGIONS = 8;
-static constexpr int MAX_ALLOCS = 1024;
+static int constexpr MAX_REGIONS = 8;
+static int constexpr MAX_ALLOCS = 1024;
 
 struct Fuzz_Region
 {
@@ -97,7 +97,7 @@ struct Fuzz_Region
 static Fuzz_Region g_regions[MAX_REGIONS];
 
 // Allocations made with a null region (routed straight to the system allocator)
-static constexpr int MAX_RAW_ALLOCS = 256;
+static int constexpr MAX_RAW_ALLOCS = 256;
 static Fuzz_Alloc g_raw_allocs[MAX_RAW_ALLOCS];
 static int g_raw_alloc_count;
 
@@ -124,7 +124,9 @@ drop_region_records(int iregion)
     for (int i = 0; i < MAX_REGIONS; i++)
     {
         if (g_regions[i].live && g_regions[i].parent == iregion)
+        {
             drop_region_records(i);
+        }
     }
 }
 
@@ -137,7 +139,9 @@ drop_region_contents(int iregion)
     for (int i = 0; i < MAX_REGIONS; i++)
     {
         if (g_regions[i].live && g_regions[i].parent == iregion)
+        {
             drop_region_records(i);
+        }
     }
 }
 
@@ -149,7 +153,9 @@ pick_live_region()
     for (int i = 0; i < MAX_REGIONS; i++)
     {
         if (g_regions[i].live)
+        {
             candidates[count++] = i;
+        }
     }
     return candidates[rng_range(count)];    // Root is always live, so count >= 1
 }
@@ -244,7 +250,9 @@ main(int argc, char** argv)
                 bool tracked = (op < 28);
                 uintptr byte_count = random_alloc_size();
                 if (!tracked && byte_count == 0)
+                {
                     byte_count = 1;
+                }
 
                 CTZ ctz = (rng_range(4) == 0) ? CTZ::YES : CTZ::NO;
 
@@ -304,7 +312,9 @@ main(int argc, char** argv)
                 FUZZ_CHECK(check_pattern(ptr_new, byte_count_surviving, alloc->fill));
 
                 if (ptr_new == alloc->ptr && byte_count_new > alloc->byte_count)
+                {
                     stat_grows_in_place++;      // Includes grows covered by lump slack
+                }
 
                 u8 fill = (u8)rng_u64();
                 memset(ptr_new, fill, byte_count_new);
@@ -347,7 +357,9 @@ main(int argc, char** argv)
             for (int i = 0; i < MAX_REGIONS; i++)
             {
                 if (g_regions[i].live && g_regions[i].parent >= 0)
+                {
                     candidates[count++] = i;
+                }
             }
 
             if (count > 0)
@@ -417,7 +429,9 @@ main(int argc, char** argv)
 
                 uintptr byte_count_new = random_alloc_size();
                 if (byte_count_new == 0)
+                {
                     byte_count_new = 1;     // realloc(p, 0) semantics are murky; don't fuzz that
+                }
                 void* ptr_new = reallocate_tracked(nullptr, alloc->ptr, byte_count_new);
 
                 FUZZ_CHECK(ptr_new != nullptr);

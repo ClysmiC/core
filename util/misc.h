@@ -12,7 +12,8 @@ struct defer_
 };
 
 template <typename F>
-defer_<F> defer_func_(F f) {
+defer_<F> defer_func_(F f)
+{
     return defer_<F>(f);
 }
 #define Defer__1(x, y) x##y
@@ -24,40 +25,40 @@ defer_<F> defer_func_(F f) {
 
 // --- Ranked score
 
-struct RankedScore
+struct Ranked_Score
 {
     void* scoree;
-    int scoreCount;
+    int score_count;
     i32 score[16];
 };
 
-function RankedScore
-GetBestScore(RankedScore incumbent, RankedScore challenger)
+function Ranked_Score
+ranked_score_best(Ranked_Score incumbent, Ranked_Score challenger)
 {
     ASSERT(challenger.scoree);
 
-    RankedScore result;
+    Ranked_Score result;
     if (!incumbent.scoree)
     {
         result = challenger;
     }
     else
     {
-        ASSERT(incumbent.scoreCount == challenger.scoreCount);
-        ASSERT(challenger.scoreCount < ARRAY_LEN(challenger.score));
+        ASSERT(incumbent.score_count == challenger.score_count);
+        ASSERT(challenger.score_count < ARRAY_LEN(challenger.score));
 
         result = incumbent;
 
-        for (int iScore = 0; iScore < ARRAY_LEN(challenger.score); iScore++)
+        for (int i_score = 0; i_score < ARRAY_LEN(challenger.score); i_score++)
         {
             // TODO - Option to prefer high scores or low scores. Expose this option per score?
 
-            if (challenger.score[iScore] < incumbent.score[iScore])
+            if (challenger.score[i_score] < incumbent.score[i_score])
             {
                 result = challenger;
                 break;
             }
-            else if (challenger.score[iScore] > incumbent.score[iScore])
+            else if (challenger.score[i_score] > incumbent.score[i_score])
             {
                 result = incumbent;
                 break;
@@ -74,43 +75,41 @@ GetBestScore(RankedScore incumbent, RankedScore challenger)
 
 // --- Less sucky version of the C++ "pointer-to-member" feature
 
-// @Style - Prefix memberRef variables with m
-
-template <typename TStruct, typename TMember>
-struct MemberRef
+template <typename T_STRUCT, typename T_MEMBER>
+struct Member_Ref
 {
-    int byteOffset;
-    bool isValid; // NOTE - Useful for ZII, Since 0 byte offset is equivalent to the first member. Worth the extra memory/branching.
+    int byte_offset;
+    bool is_valid; // NOTE - Useful for ZII, Since 0 byte offset is equivalent to the first member. Worth the extra memory/branching.
 
-    MemberRef() = default;
-    MemberRef(int byteOffset)
+    Member_Ref() = default;
+    Member_Ref(int byte_offset)
     {
-        this->byteOffset = byteOffset;
-        if (byteOffset >= 0)
+        this->byte_offset = byte_offset;
+        if (byte_offset >= 0)
         {
-            this->isValid = true;
+            this->is_valid = true;
         }
     }
 };
 
-#define MakeMemberRef(TYPE, MEMBER_TYPE, MEMBER_NAME) (MemberRef<TYPE, MEMBER_TYPE>(offsetof(TYPE, MEMBER_NAME)))
+#define MakeMemberRef(TYPE, MEMBER_TYPE, MEMBER_NAME) (Member_Ref<TYPE, MEMBER_TYPE>(offsetof(TYPE, MEMBER_NAME)))
 
-template <typename TStruct, typename TMember>
-function MemberRef<TStruct, TMember>
-MemberRef_Nil()
+template <typename T_STRUCT, typename T_MEMBER>
+function Member_Ref<T_STRUCT, T_MEMBER>
+member_ref_nil()
 {
-    MemberRef<TStruct, TMember> result = {};
+    Member_Ref<T_STRUCT, T_MEMBER> result = {};
     return result;
 }
 
-template <typename TStruct, typename TMember>
-function TMember*
-PMember(TStruct* pStruct, MemberRef<TStruct, TMember> memberRef)
+template <typename T_STRUCT, typename T_MEMBER>
+function T_MEMBER*
+member_ptr(T_STRUCT* instance, Member_Ref<T_STRUCT, T_MEMBER> member_ref)
 {
-    TMember * result = nullptr;
-    if (memberRef.isValid)
+    T_MEMBER* result = nullptr;
+    if (member_ref.is_valid)
     {
-        result = (TMember *)((u8 *)pStruct + memberRef.byteOffset);
+        result = (T_MEMBER*)((u8*)instance + member_ref.byte_offset);
     }
 
     return result;

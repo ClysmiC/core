@@ -43,7 +43,7 @@ struct String
     String(char const* zstr, uint byte_count) { this->data = (u8*)zstr; this->length = byte_count; }
 
     u8 & operator[](int i) const { return data[i]; }
-    bool operator == (String const& other) { return string_eq(*this, other); }
+    bool operator==(String const& other) { return string_eq(*this, other); }
 };
 
 inline String
@@ -94,7 +94,10 @@ zstr_copy(char const* src, char* dst, int dst_length, Null_Terminate null_termin
         dst++;
     }
 
-    if ((bool)null_terminate) *dst = '\0';
+    if ((bool)null_terminate)
+    {
+        *dst = '\0';
+    }
 }
 
 function void
@@ -111,27 +114,30 @@ string_copy(String src, u8* dst, int dst_length, Null_Terminate null_terminate=N
 {
     if (dst_length == 0) return;
 
-    u8* srcCursor = src.data;
+    u8* src_cursor = src.data;
     int dst_length_to_copy = ((bool)null_terminate) ? dst_length - 1 : dst_length;
 
-    int iByteDst = 0;
-    while (iByteDst < src.length && iByteDst < dst_length_to_copy)
+    int i_dst_byte = 0;
+    while (i_dst_byte < src.length && i_dst_byte < dst_length_to_copy)
     {
-        *dst = *srcCursor;
+        *dst = *src_cursor;
 
-        iByteDst++;
-        srcCursor++;
+        i_dst_byte++;
+        src_cursor++;
         dst++;
     }
 
-    if ((bool)null_terminate) *dst = '\0';
+    if ((bool)null_terminate)
+    {
+        *dst = '\0';
+    }
 }
 
 function char*
 zstr_create(char const* src, Memory_Region memory)
 {
-    int lengthSrc = zstr_length(src);
-    int dst_length = lengthSrc + 1;
+    int length_src = zstr_length(src);
+    int dst_length = length_src + 1;
 
     char* dst = (char*)allocate(memory, dst_length);
     zstr_copy(src, dst, dst_length);
@@ -222,7 +228,10 @@ string_replace_char(String* string, char from, char to)
 {
     for (u8& c: *string)
     {
-        if (c == from) c = to;
+        if (c == from)
+        {
+            c = to;
+        }
     }
 }
 
@@ -235,138 +244,113 @@ zstr_create(String src, Memory_Region memory)
     return dst;
 }
 
-#if 0   // disabled 2024-07-13
-function String
-string_create(
-    char* src,
-    Memory_Region memory=nullptr)
-{
-    int lengthSrc = zstr_length(src);
-
-    String dst;
-    dst.length = lengthSrc;
-
-    if (!memory) // @Gross - This API is weird. Most of these functions don't allow null memory regions. Should probably split this into a "Duplicate" which takes a region, and this which doesn't
-    {
-        dst.data = (u8*)src;
-    }
-    else if (dst.length > 0)
-    {
-        dst.data = (u8*)allocate(memory, dst.length);
-        zstr_copy(src, (char*)dst.data, dst.length, Null_Terminate::NO);
-    }
-
-    return dst;
-}
-#endif
-
 // @Cleanup - Passing the dest buffers deep in the parameter list make it kinda hard to grep for places where
 //  I am initializing string buffers. Any string/stringview abstraction I may write in the future
 //  should try to alleviate this
 
 function void
-CopySubstring(
+zstr_copy_substring(
     char* src,
-    int iSrcStart,
-    int cntCharSrcToCopy, // NOTE - This is a count, not an end index!
+    int i_src_start,
+    int src_char_count_to_copy, // NOTE - This is a count, not an end index!
     char* dst,
     int dst_length)
 {
     if (dst_length <= 0)
         return;
 
-    int cntCharDst = dst_length - 1; // Leave 1 byte for null terminator
-    int iCharDst = 0;
+    int dst_char_count = dst_length - 1; // Leave 1 byte for null terminator
+    int i_dst_char = 0;
 
-    int cntCharToCopy = min(cntCharDst, cntCharSrcToCopy);
+    int char_count_to_copy = min(dst_char_count, src_char_count_to_copy);
 
-    char* cursor = src + iSrcStart;
-    while (*cursor && iCharDst < cntCharToCopy)
+    char* cursor = src + i_src_start;
+    while (*cursor && i_dst_char < char_count_to_copy)
     {
         *dst = *cursor;
 
-        iCharDst++;
+        i_dst_char++;
         cursor++;
         dst++;
     }
 
-    ASSERT(iCharDst < dst_length);
+    ASSERT(i_dst_char < dst_length);
     *dst = '\0';
 }
 
 function void
 string_concat(
-    const char* srcA,
-    const char* srcB,
+    char const* src_a,
+    char const* src_b,
     char* dst,
     int dst_length)
 {
     if (dst_length <= 0)
         return;
 
-    int cntCharDst = dst_length - 1; // Leave 1 byte for null terminator
-    int iCharDst = 0;
+    int dst_char_count = dst_length - 1; // Leave 1 byte for null terminator
+    int i_dst_char = 0;
 
-    while (*srcA && iCharDst < cntCharDst)
+    while (*src_a && i_dst_char < dst_char_count)
     {
-        *dst = *srcA;
+        *dst = *src_a;
 
-        iCharDst++;
-        srcA++;
+        i_dst_char++;
+        src_a++;
         dst++;
     }
 
-    while (*srcB && iCharDst < cntCharDst)
+    while (*src_b && i_dst_char < dst_char_count)
     {
-        *dst = *srcB;
+        *dst = *src_b;
 
-        iCharDst++;
-        srcB++;
+        i_dst_char++;
+        src_b++;
         dst++;
     }
 
-    ASSERT(iCharDst < dst_length);
-    ASSERT_WARN(*srcA == '\0');
-    ASSERT_WARN(*srcB == '\0');
+    ASSERT(i_dst_char < dst_length);
+    ASSERT_WARN(*src_a == '\0');
+    ASSERT_WARN(*src_b == '\0');
 
     *dst = '\0';
 }
 
 function String
-StringInsert(
-    String srcA,
-    int iInsert,
-    String srcB,
+string_insert(
+    String src_a,
+    int i_insert,
+    String src_b,
     Memory_Region memory)
 {
-    if (iInsert < 0)
+    if (i_insert < 0)
     {
         ASSERT_FALSE_WARN;
-        iInsert = 0;
+        i_insert = 0;
     }
-    else if (iInsert > srcA.length)
+    else if (i_insert > src_a.length)
     {
         ASSERT_FALSE_WARN;
-        iInsert = srcA.length;
+        i_insert = src_a.length;
     }
 
     String result;
-    result.length = srcA.length + srcB.length;
+    result.length = src_a.length + src_b.length;
     result.data = (u8*)allocate(memory, result.length);
-    mem_copy(result.data, srcA.data, iInsert);
-    mem_copy(result.data + iInsert, srcB.data, srcB.length);
-    mem_copy(result.data + iInsert + srcB.length, srcA.data + iInsert, srcA.length - iInsert);
+    mem_copy(result.data, src_a.data, i_insert);
+    mem_copy(result.data + i_insert, src_b.data, src_b.length);
+    mem_copy(result.data + i_insert + src_b.length, src_a.data + i_insert, src_a.length - i_insert);
     return result;
 }
 
 function String
-string_concat(String srcA, String srcB, Memory_Region memory)
+string_concat(String src_a, String src_b, Memory_Region memory)
 {
     String result;
-    result.length = srcA.length + srcB.length;
+    result.length = src_a.length + src_b.length;
     result.data = (u8*)allocate(memory, result.length);
-    mem_copy(result.data, srcA.data, srcA.length);
-    mem_copy(result.data + srcA.length, srcB.data, srcB.length);
+    mem_copy(result.data, src_a.data, src_a.length);
+    mem_copy(result.data + src_a.length, src_b.data, src_b.length);
     return result;
 }
 
@@ -395,11 +379,11 @@ function bool
 string_eq(String str0, char* str1)
 {
     u8* cursor0 = str0.data;
-    u8* endCursor0 = str0.data + str0.length;
+    u8* end_cursor0 = str0.data + str0.length;
 
     u8* cursor1 = (u8*)str1;
 
-    while ((cursor0 < endCursor0) && *cursor1)
+    while ((cursor0 < end_cursor0) && *cursor1)
     {
         if (*cursor0 != *cursor1)
             return false;
@@ -408,7 +392,7 @@ string_eq(String str0, char* str1)
         *cursor1++;
     }
 
-    return (cursor0 == endCursor0) && (*cursor1 == '\0');
+    return (cursor0 == end_cursor0) && (*cursor1 == '\0');
 }
 
 function bool
@@ -422,15 +406,15 @@ function bool
 string_eq(String const& str0, String const& str1)
 {
     if (str0.length != str1.length) return false;
-    if (str0.data == str1.data)   return true;
+    if (str0.data == str1.data) return true;
 
     u8* cursor0 = str0.data;
-    u8* endCursor0 = str0.data + str0.length;
+    u8* end_cursor0 = str0.data + str0.length;
 
     u8* cursor1 = str1.data;
-    u8* endCursor1 = str1.data + str1.length;
+    u8* end_cursor1 = str1.data + str1.length;
 
-    while ((cursor0 < endCursor0) && (cursor1 < endCursor1))
+    while ((cursor0 < end_cursor0) && (cursor1 < end_cursor1))
     {
         if (*cursor0 != *cursor1)
             return false;
@@ -443,7 +427,7 @@ string_eq(String const& str0, String const& str1)
 }
 
 function char
-AsciiLowerCase(char ascii)
+ascii_lower_case(char ascii)
 {
     char result = ascii;
     if (ascii >= 'A' && ascii <= 'Z')
@@ -455,7 +439,7 @@ AsciiLowerCase(char ascii)
 }
 
 function char
-AsciiUpperCase(char ascii)
+ascii_upper_case(char ascii)
 {
     char result = ascii;
     if (ascii >= 'a' && ascii <= 'z')
@@ -478,7 +462,7 @@ zstr_eq_lowercase(char* str0, char* str1)
     while (*cursor0 && *cursor1)
     {
         // @Punt - Doesn't support unicode strings
-        if (AsciiLowerCase(*cursor0) != AsciiLowerCase(*cursor1))
+        if (ascii_lower_case(*cursor0) != ascii_lower_case(*cursor1))
             return false;
 
         *cursor0++;
@@ -492,21 +476,21 @@ function bool
 string_eq_lowercase(String const& str0, char const* str1)
 {
     u8* cursor0 = str0.data;
-    u8* endCursor0 = str0.data + str0.length;
+    u8* end_cursor0 = str0.data + str0.length;
 
     u8* cursor1 = (u8*)str1;
 
-    while ((cursor0 < endCursor0) && *cursor1)
+    while ((cursor0 < end_cursor0) && *cursor1)
     {
         // @Punt - Doesn't support unicode strings
-        if (AsciiLowerCase(*cursor0) != AsciiLowerCase(*cursor1))
+        if (ascii_lower_case(*cursor0) != ascii_lower_case(*cursor1))
             return false;
 
         *cursor0++;
         *cursor1++;
     }
 
-    return (cursor0 == endCursor0) && (*cursor1 == '\0');
+    return (cursor0 == end_cursor0) && (*cursor1 == '\0');
 }
 
 function bool
@@ -520,25 +504,25 @@ function bool
 string_eq_lowercase(String const& str0, String const& str1)
 {
     if (str0.length != str1.length) return false;
-    if (str0.data == str1.data)   return true;
+    if (str0.data == str1.data) return true;
 
     u8* cursor0 = str0.data;
-    u8* endCursor0 = str0.data + str0.length;
+    u8* end_cursor0 = str0.data + str0.length;
 
     u8* cursor1 = str1.data;
-    u8* endCursor1 = str1.data + str1.length;
+    u8* end_cursor1 = str1.data + str1.length;
 
-    while ((cursor0 < endCursor0) && (cursor1 < endCursor1))
+    while ((cursor0 < end_cursor0) && (cursor1 < end_cursor1))
     {
         // @Punt - Doesn't support unicode strings
-        if (AsciiLowerCase(*cursor0) != AsciiLowerCase(*cursor1))
+        if (ascii_lower_case(*cursor0) != ascii_lower_case(*cursor1))
             return false;
 
         *cursor0++;
         *cursor1++;
     }
 
-    return (cursor0 == endCursor0) && (cursor1 == endCursor1);
+    return (cursor0 == end_cursor0) && (cursor1 == end_cursor1);
 }
 
 function bool
@@ -571,45 +555,45 @@ string_ends_with_ignore_case(String const& str, String const& suffix)
 #include "lib/stb/stb_sprintf.h"
 
 function int
-zstrFromPrintf_v(char* buffer, int lengthBuffer, char const* fmt, va_list varargs)
+zstr_from_printf_v(char* buffer, int length_buffer, char const* fmt, va_list varargs)
 {
-    int result = stbsp_vsnprintf(buffer, lengthBuffer, fmt, varargs);
+    int result = stbsp_vsnprintf(buffer, length_buffer, fmt, varargs);
     return result;
 }
 
 function int
-zstrFromPrintf(char* buffer, int lengthBuffer, char const* fmt, ...)
+zstr_from_printf(char* buffer, int length_buffer, char const* fmt, ...)
 {
     va_list varargs;
     va_start(varargs, fmt);
-    int result = zstrFromPrintf_v(buffer, lengthBuffer, fmt, varargs);
+    int result = zstr_from_printf_v(buffer, length_buffer, fmt, varargs);
     va_end(varargs);
     return result;
 }
 
 function String
-StringFromPrintf_v(Memory_Region memory, int lengthBuffer, char const* fmt, va_list varargs)
+string_from_printf_v(Memory_Region memory, int length_buffer, char const* fmt, va_list varargs)
 {
-    // TODO - I don't like having a lengthBuffer param...
+    // TODO - I don't like having a length_buffer param...
     //  but this requires some sort of re-allocing string builder (which we don't yet have)
     //  to work on arbitrarily sized strings...
 
     String result;
-    result.data = (u8*)allocate(memory, lengthBuffer);  // @LEAK
-    result.length = stbsp_vsnprintf((char*)result.data, lengthBuffer, fmt, varargs);
+    result.data = (u8*)allocate(memory, length_buffer);  // @LEAK
+    result.length = stbsp_vsnprintf((char*)result.data, length_buffer, fmt, varargs);
     return result;
 }
 
 function String
-StringFromPrintf(Memory_Region memory, int lengthBuffer, char const* fmt, ...)
+string_from_printf(Memory_Region memory, int length_buffer, char const* fmt, ...)
 {
-    // TODO - I don't like having a lengthBuffer param...
+    // TODO - I don't like having a length_buffer param...
     //  but this requires some sort of re-allocing string builder (which we don't yet have)
     //  to work on arbitrarily sized strings...
 
     va_list varargs;
     va_start(varargs, fmt);
-    String result = StringFromPrintf_v(memory, lengthBuffer, fmt, varargs);
+    String result = string_from_printf_v(memory, length_buffer, fmt, varargs);
     va_end(varargs);
     return result;
 }
@@ -617,10 +601,10 @@ StringFromPrintf(Memory_Region memory, int lengthBuffer, char const* fmt, ...)
 function int
 string_index_of_first(String string, char c)
 {
-    for (int iByte = 0; iByte < string.length; iByte++)
+    for (int i_byte = 0; i_byte < string.length; i_byte++)
     {
-        if (string[iByte] == c)
-            return iByte;
+        if (string[i_byte] == c)
+            return i_byte;
     }
 
     return -1;
@@ -629,10 +613,10 @@ string_index_of_first(String string, char c)
 function int
 string_index_of_last(String string, char c)
 {
-    for (int iByte = string.length - 1; iByte >= 0; iByte--)
+    for (int i_byte = string.length - 1; i_byte >= 0; i_byte--)
     {
-        if (string[iByte] == c)
-            return iByte;
+        if (string[i_byte] == c)
+            return i_byte;
     }
 
     return -1;
@@ -646,16 +630,16 @@ string_is_empty(String string)
 
 // @Cleanup - move to platform ?
 function String
-GetDirectoryFromFullFilename(String fullFilename)
+directory_from_full_filename(String full_filename)
 {
     String result = {};
 
-    int iLastSlash = max(string_index_of_last(fullFilename, '\\'), string_index_of_last(fullFilename, '/'));
+    int i_last_slash = max(string_index_of_last(full_filename, '\\'), string_index_of_last(full_filename, '/'));
 
-    if (iLastSlash < 0) return result;
+    if (i_last_slash < 0) return result;
 
-    result.data = fullFilename.data;
-    result.length = iLastSlash + 1;
+    result.data = full_filename.data;
+    result.length = i_last_slash + 1;
     return result;
 }
 

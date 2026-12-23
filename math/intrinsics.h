@@ -9,7 +9,7 @@ DEBUG_OPTIMIZE_ON
 #include <immintrin.h>
 
 TODO_MATH_CONSTEXPR f32
-Abs(f32 value)
+abs_of(f32 value)
 {
 #if CRT_DISABLED
     f32 result = (value < 0) ? -value : value;
@@ -21,7 +21,7 @@ Abs(f32 value)
 }
 
 TODO_MATH_CONSTEXPR f64
-Abs(f64 value)
+abs_of(f64 value)
 {
 #if CRT_DISABLED
     f64 result = (value < 0) ? -value : value;
@@ -33,7 +33,7 @@ Abs(f64 value)
 }
 
 TODO_MATH_CONSTEXPR i32
-Abs(i32 value)
+abs_of(i32 value)
 {
 #if CRT_DISABLED
     i32 result = (value < 0) ? -value : value;
@@ -45,7 +45,7 @@ Abs(i32 value)
 }
 
 TODO_MATH_CONSTEXPR i64
-Abs(i64 value)
+abs_of(i64 value)
 {
 #if CRT_DISABLED
     i64 result = (value < 0) ? -value : value;
@@ -56,11 +56,11 @@ Abs(i64 value)
     return result;
 }
 
-template <class T>
+template <typename T>
 constexpr T
-SignOf(T value)
+sign_of(T value)
 {
-    // TODO - decide if I prefer template or overloads for Abs and SignOf and be
+    // TODO - decide if I prefer template or overloads for abs_of and sign_of and be
     //  consistent.
     // Templates
     //  +would let me use them on fixed math values
@@ -73,48 +73,9 @@ TODO_MATH_CONSTEXPR f32
 sqrt(f32 value)
 {
     // @SSE
-    f32 Result = _mm_cvtss_f32(_mm_sqrt_ss(_mm_set_ss(value)));
-    return(Result);
-}
-
-#if 0
-
-constexpr i64
-i64_from_
-function i64
-RoundF64ToI64(f64 value)
-{
-    i64 result = (i64)round(value);
+    f32 result = _mm_cvtss_f32(_mm_sqrt_ss(_mm_set_ss(value)));
     return result;
 }
-
-function i32
-FloorF32ToI32(f32 value)
-{
-    return (i32)floorf(value);
-}
-
-function i32
-CeilF32ToI32(f32 value)
-{
-    return (i32)ceilf(value);
-}
-
-function u8
-RoundF32ToU8(f32 value)
-{
-    u8 result = (u8)(value + 0.5f);
-    return result;
-}
-
-function u8
-NormalizedF32ToU8(f32 value)
-{
-    f32 scaledValue = value * 0xFF;
-    u8 result = RoundF32ToU8(scaledValue);
-    return result;
-}
-#endif
 
 function f32
 f32_round(f32 value)
@@ -186,99 +147,39 @@ i32_from_f32_ceil(f32 value)
 
 #if !CRT_DISABLED
 function f32
-Sin(f32 radians)
+f32_sin(f32 radians)
 {
     return sinf(radians);
 }
 
 function f32
-Cos(f32 radians)
+f32_cos(f32 radians)
 {
     return cosf(radians);
 }
 
 function f32
-Tan(f32 radians)
+f32_tan(f32 radians)
 {
     return tanf(radians);
 }
 
 function f32
-Asin(f32 val)
+f32_asin(f32 val)
 {
     return asinf(val);
 }
 
 function f32
-Acos(f32 val)
+f32_acos(f32 val)
 {
     return acosf(val);
 }
 
 function f32
-Atan2(f32 y, f32 x)
+f32_atan2(f32 y, f32 x)
 {
     return atan2f(y, x);
-}
-#endif
-
-#if 0
-struct BitScanResult
-{
-    u32 index;
-    bool found;
-};
-
-function BitScanResult
-FindLeastSignificantBitSet(u32 value)
-{
-    BitScanResult result = {};
-    
-#if COMPILER_MSVC
-    result.found = _BitScanForward((unsigned long *)&result.index, value);
-#else
-    for (int iBit = 0; iBit < 32; iBit++)
-    {
-        if (value & (1 << iBit))
-        {
-            result.found = true;
-            result.index = iBit;
-            return result;
-        }
-    }
-#endif
-
-    return result;
-}
-
-function u32
-RotateLeft(u32 value, int shift)
-{
-#if COMPILER_MSVC
-    u32 result = _rotl(value, shift);
-#else
-    u32 result =
-        (shift > 0) ?
-        (value << shift) | (value >> (32 - shift)) :
-        (value >> -shift) | (value << (32 + shift));
-#endif
-    
-    return result;
-}
-
-function u32
-RotateRight(u32 value, int shift)
-{
-#if COMPILER_MSVC
-    u32 result = _rotr(value, shift);
-#else
-    u32 result =
-        (shift > 0) ?
-        (value >> shift) | (value << (32 - shift)) :
-        (value << -shift) | (value >> (32 + shift));
-#endif
-    
-    return result;
 }
 #endif
 
